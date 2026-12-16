@@ -582,7 +582,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     "write_day_note",
     {
       title: "Write today's note",
-      description: `Leaves one short note (at most ${MAX_NOTE} characters) for a day, shown in Tally above "Do this first" and signed Claude. Replaces that day's note. The person can clear it. day (YYYY-MM-DD) defaults to today. Changes Focus data only.`,
+      description: `Leaves one short note (at most ${MAX_NOTE} characters) for a day, shown in Tally above "Do this first" and signed Claude. Replaces that day's note. The person can clear it. day (YYYY-MM-DD) defaults to today. Changes Tally data only.`,
       inputSchema: z.strictObject({
         text: z.string().trim().min(1).max(MAX_NOTE),
         day: dayString.optional(),
