@@ -229,8 +229,8 @@ function guardWith<A, C extends CallContext>(
 
 /** Every tool reads and writes the signed-in person's Focus records and nothing else. */
 export function registerFocusTools(server: McpServer, ctx: ToolContext) {
-  const guard = <A, C extends Parameters<typeof claimsOf>[0]>(
-    run: (args: A, claims: JWTPayload) => Promise<unknown>,
+  const guard = <A, C extends CallContext>(
+    run: (args: A, claims: JWTPayload, token: string) => Promise<unknown>,
   ) => guardWith<A, C>(ctx, run);
   const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
   const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };

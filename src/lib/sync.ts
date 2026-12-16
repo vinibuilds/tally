@@ -67,7 +67,16 @@ function firstUpload(kind: Kind, record: AnyRecord): Change[] {
 export async function queueFirstUpload(db: FocusDb, userId: string): Promise<boolean> {
   return db.transaction(
     "rw",
-    [db.tasks, db.completions, db.settings, db.pictures, db.notes, db.claudeLog, db.meta, db.outbox],
+    [
+      db.tasks,
+      db.completions,
+      db.settings,
+      db.pictures,
+      db.notes,
+      db.claudeLog,
+      db.meta,
+      db.outbox,
+    ],
     async () => {
       if ((await db.meta.get("syncUser"))?.value === userId) return false;
       const rows: OutboxRow[] = [
@@ -150,7 +159,16 @@ export async function syncOnce(
     const response = await transport({ since, changes });
     await db.transaction(
       "rw",
-      [db.tasks, db.completions, db.settings, db.pictures, db.notes, db.claudeLog, db.meta, db.outbox],
+      [
+        db.tasks,
+        db.completions,
+        db.settings,
+        db.pictures,
+        db.notes,
+        db.claudeLog,
+        db.meta,
+        db.outbox,
+      ],
       async () => {
         await db.outbox.where("seq").belowOrEqual(lastSeq).delete();
         // Writes made while the request was in flight stay queued and are protected here.
