@@ -227,17 +227,18 @@ export async function clearNote(day: string, db: FocusDb = defaultDb) {
   });
 }
 
-/**
- * Reverse everything Claude changed for `day` that is not yet undone, newest first, with the app's own
- * rules: an added task is soft-deleted, a tick gets `undoneAt`, and a changed field gets its old value
- * back as a new write, unless the person has edited that field since. Returns the rows whose effect it applied; a row the person had already reverted is only marked.
- */
 export interface UndoneClaude {
   id: string;
   /** For a change: the fields Undo restored, so taking it back re-applies only those. */
   fields?: string[];
 }
 
+/**
+ * Reverse everything Claude changed for `day` that is not yet undone, newest first, with the app's own
+ * rules: an added task is soft-deleted, a tick gets `undoneAt`, and a changed field gets its old value
+ * back as a new write, unless the person has edited that field since. Returns the rows whose effect it applied; a row the
+ * person had already reverted is only marked.
+ */
 export async function undoClaude(day: string, db: FocusDb = defaultDb): Promise<UndoneClaude[]> {
   return db.transaction("rw", db.tasks, db.completions, db.claudeLog, db.outbox, async () => {
     const rows = (await db.claudeLog.where("day").equals(day).toArray())
