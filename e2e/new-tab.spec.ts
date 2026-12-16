@@ -14,7 +14,7 @@ test("a new tab opens Today with the extension loaded", async () => {
   cpSync("extension", ext, { recursive: true });
   const js = join(ext, "newtab.js");
   const src = readFileSync(js, "utf8");
-  const live = "https://focus-eta-one.vercel.app/";
+  const live = "https://tallymarks.vercel.app/";
   expect(src).toContain(live);
   writeFileSync(js, src.replace(live, `http://localhost:${PORT}/`));
 

@@ -20,7 +20,7 @@ once. `pnpm format` applies Biome fixes. `pnpm icons` regenerates the PNG icons.
 
 ## Deploy
 
-Hosted as a static site on Vercel (Hobby plan) at https://focus-eta-one.vercel.app. `VERCEL_TOKEN=... VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... pnpm deploy:vercel` (the deploy stops without the two VITE values; add `DATABASE_URL`, `SUPABASE_URL`, `FOCUS_ALLOWED_EMAILS`, `FOCUS_TIMEZONE` (an IANA zone such as Europe/Berlin; the MCP server's day starts in it and falls back to UTC), optional `SUPABASE_JWT_SECRET` and `FOCUS_SITE_URL` when they change, see `docs/sync.md` and `docs/mcp.md`) builds `dist`, packages
+Hosted as a static site on Vercel (Hobby plan) at https://tallymarks.vercel.app. `VERCEL_TOKEN=... VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... pnpm deploy:vercel` (the deploy stops without the two VITE values; add `DATABASE_URL`, `SUPABASE_URL`, `FOCUS_ALLOWED_EMAILS`, `FOCUS_TIMEZONE` (an IANA zone such as Europe/Berlin; the MCP server's day starts in it and falls back to UTC), optional `SUPABASE_JWT_SECRET` and `FOCUS_SITE_URL` when they change, see `docs/sync.md` and `docs/mcp.md`) builds `dist`, packages
 it as a Vercel prebuilt output (`scripts/deploy.mjs`) and prints the production URL. The token lives in
 Infinitary secrets, never in the repo. `pnpm check:live <url>` proves a deployment in headless Chromium:
 it loads, the manifest is installable, the service worker controls the page and the app renders offline.

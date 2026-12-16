@@ -19,7 +19,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e
 ## Deploy
 
 The site is a static build plus one sync function, hosted on Vercel's free Hobby plan.
-Live: https://focus-eta-one.vercel.app
+Live: https://tallymarks.vercel.app
 
 ```
 VERCEL_TOKEN=<token> VITE_SUPABASE_URL=<url> VITE_SUPABASE_ANON_KEY=<key> pnpm deploy:vercel
@@ -77,5 +77,5 @@ pnpm pack:extension   # writes focus-newtab-extension.zip
 **Load Temporary Add-on** and pick `extension/manifest.json`. Temporary add-ons vanish when
 Firefox quits; a permanent install needs a signed build.
 
-To point it at another address, change `FOCUS_URL` in `extension/newtab.js`. `pnpm e2e` loads the
+The extension opens https://tallymarks.vercel.app. To point it at another address, change `FOCUS_URL` in `extension/newtab.js`. `pnpm e2e` loads the
 extension in headless Chromium and checks that a new tab shows Today.

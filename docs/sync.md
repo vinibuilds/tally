@@ -57,7 +57,7 @@ The crew does this; the owner only signs in to Supabase, GitHub and Google and c
    The table lives in the `focus` schema, which the public Data API does not expose.
 2. Enable the Google and GitHub providers with OAuth apps whose callback is
    `https://<project>.supabase.co/auth/v1/callback` (made in the task browser after a sign-in handoff),
-   add the Focus site URL under URL Configuration, and switch sign-ups off once the owner is in.
+   add the Tally site URL under URL Configuration, and `https://tallymarks.vercel.app/**` to its redirect list (the consent page follows the site URL) (Site URL `https://tallymarks.vercel.app`; keep the old address, `https://focus-eta-one.vercel.app`, in the redirect list for as long as the moved page serves), and switch sign-ups off once the owner is in.
 3. Deploy with these in the environment, kept in Infinitary secrets and never printed:
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public, baked into the build; the deploy stops without them),
    and for the function `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address, with no `sslmode` or `sslrootcert` parameter: they would replace the pinned CA),
@@ -69,6 +69,21 @@ The crew does this; the owner only signs in to Supabase, GitHub and Google and c
 
 The database connection verifies Supabase's root certificate (`src/server/supabase-ca.ts`); if a project
 uses a newer CA, replace it there.
+
+## The address
+
+Tally lives at `https://tallymarks.vercel.app` (`SITE_URL` in `src/lib/site.ts`). It was `https://focus-eta-one.vercel.app`;
+both names belong to the same Vercel project and the same build. A browser's stored data does not cross addresses, so
+the build shows a small "Tally moved" page on the old host (`OLD_HOSTS`, `src/components/MovedPage.tsx`) instead of the app:
+
+- a device with no tasks goes straight to the new address;
+- a device with tasks and no account is offered Sign in, so its list uploads (the normal first sign-in queues everything),
+  and a link to go without signing in (that list then stays on the old address);
+- a signed-in device leaves once nothing waits to upload, and says so with Try again if the upload fails.
+
+After the move, sign in again at the new address: the session does not cross either. Address checklist: Supabase Site URL
+and redirect URLs (new address added, old kept), the Google and GitHub OAuth apps (their callback is the Supabase project's,
+so only the Supabase list changes), `FOCUS_SITE_URL`, `FOCUS_URL` in `extension/newtab.js`, and the Claude connector's address.
 
 ## Tests
 

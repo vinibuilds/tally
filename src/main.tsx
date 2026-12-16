@@ -3,6 +3,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { ConsentPage } from "./components/ConsentPage";
+import { MovedPage } from "./components/MovedPage";
+import { isOldAddress } from "./lib/site";
 import "./index.css";
 
 registerSW({ immediate: true });
@@ -11,7 +13,13 @@ const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      {window.location.pathname === "/oauth/consent" ? <ConsentPage /> : <App />}
+      {isOldAddress(window.location.hostname) ? (
+        <MovedPage />
+      ) : window.location.pathname === "/oauth/consent" ? (
+        <ConsentPage />
+      ) : (
+        <App />
+      )}
     </StrictMode>,
   );
 }
