@@ -1,4 +1,4 @@
-// Captures the Today tab at 390 and 1440 px, light and dark, into the folder given as argument.
+// Captures the Today, Areas and Progress tabs at 390 and 1440 px, light and dark, into the folder given as argument.
 import { chromium } from "@playwright/test";
 
 const out = process.argv[2];
@@ -30,9 +30,12 @@ for (const [name, width, height] of [
       await page.screenshot({ path: `${out}/yesterday-${name}-${scheme}.png` });
       await page.getByRole("button", { name: "Areas" }).click();
       await page.screenshot({ path: `${out}/areas-${name}-${scheme}.png` });
-      await page.getByRole("button", { name: "Progress" }).click();
-      await page.screenshot({ path: `${out}/progress-${name}-${scheme}.png` });
     }
+    await page.getByRole("button", { name: "Progress" }).click();
+    await page.getByRole("heading", { name: "Last 7 days" }).waitFor();
+    // A fixed tab bar would be stamped mid-page in a full-page capture.
+    await page.addStyleTag({ content: "nav[aria-label=Main]{position:static!important}" });
+    await page.screenshot({ path: `${out}/progress-${name}-${scheme}.png`, fullPage: true });
     await ctx.close();
   }
 }

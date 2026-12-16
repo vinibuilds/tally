@@ -140,7 +140,12 @@ export function App() {
             )}
             {tab === "areas" && <AreasTab tasks={tasks} settings={settings} />}
             {tab === "progress" && (
-              <ProgressTab tasks={tasks} completions={completions} today={today} />
+              <ProgressTab
+                tasks={tasks}
+                completions={completions}
+                settings={settings}
+                today={today}
+              />
             )}
           </main>
 

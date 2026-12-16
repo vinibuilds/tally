@@ -6,8 +6,9 @@ The Inspicado design-reference service was asked to supply real habit-tracker, t
 daily-checklist screens for this pass. It was still offline when Focus was started: every call
 failed with a 503 (the service's own maintenance page). So there are no Inspicado links here, and
 the decisions below come from the plan's direction (Krug, Nielsen) rather than from inspected
-screens. Part 4 (Progress) does a second pass; when the service is back, add canonical links next
-to each decision below and revise any that the references contradict.
+screens. Part 4 (Progress) tried again on 16 Dec 2026 (`get_capabilities` and `search_screens`) and got the
+same 503, so the Progress decisions below also have no Inspicado links yet. When the service is
+back, add canonical links next to each decision and revise any the references contradict.
 
 ## Decisions
 
@@ -29,3 +30,20 @@ to each decision below and revise any that the references contradict.
    Post on Instagram, Something else).
 9. **Missed is plain, not punishing.** Yesterday shows "Missed" on habits left undone and lets him
    backfill with the same tap. No red, no "lost".
+
+## Progress tab
+
+10. **Lead with what is intact.** Top card: today's ring, "N habits on a run" and "5 of 7 planned
+    days done since 13 Dec". Habit rows come before charts.
+11. **Forgiving streaks, no "lost".** One missed planned day is allowed; two in a row end the run.
+    With one miss already used the row says "At risk · tick it today to keep going". After a break
+    it says "Fresh start", and the best streak stays on the row.
+12. **Open items are not misses.** Today's unticked items count as planned but not as resolved, so
+    the "x of y" numbers never penalise the current day.
+13. **Untracked is not zero.** Days before the first tracked day draw as dashed empty bars with a
+    "–" label and read "not tracked"; a plain miss is an empty solid bar with "0/2".
+14. **Charts are small hand-drawn SVG**, no chart library (the whole tab adds no dependency).
+    Every bar carries a text value; calendar days carry a shape (filled check, half, dashed, open
+    ring) next to the number, and a legend. Screen readers get a list of the same facts.
+15. **Week / Month / Year** switches the history bars (7 days, 4 weeks, 12 months) and the per-area
+    split; habit rows always read the last 30 days.
