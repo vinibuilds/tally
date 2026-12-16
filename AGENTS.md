@@ -6,7 +6,8 @@ minimalist. Data lives on the device in IndexedDB (Dexie) and syncs to Supabase 
 ## Stack
 
 Vite + React 19 + TypeScript, Tailwind 4, Radix (Dialog, Toast), Dexie, vite-plugin-pwa
-(precaching service worker), Biome, Vitest, Playwright, pnpm. Node 22 LTS.
+(precaching service worker), Biome, Vitest, Playwright, pnpm 12 (pinned by `packageManager`; pnpm 9
+cannot read the lockfile). Node 22 LTS.
 
 ## Gate (all must pass)
 

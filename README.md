@@ -6,7 +6,8 @@ device (IndexedDB). Sign in with Google or GitHub to sync it across devices; see
 
 ## Develop
 
-Node 22 LTS and pnpm.
+Node 22 LTS and pnpm 12, the version `packageManager` in `package.json` pins. pnpm 9 cannot read
+`pnpm-lock.yaml` and fails with `ERR_PNPM_BROKEN_LOCKFILE`.
 
 ```
 pnpm install
