@@ -230,20 +230,27 @@ export async function clearNote(day: string, db: FocusDb = defaultDb) {
 /**
  * Reverse everything Claude changed for `day` that is not yet undone, newest first, with the app's own
  * rules: an added task is soft-deleted, a tick gets `undoneAt`, and a changed field gets its old value
- * back as a new write, unless the person has edited that field since. Returns the ids of the log rows it reversed.
+ * back as a new write, unless the person has edited that field since. Returns the ids of the log rows whose effect it applied; a row the person had already reverted is only marked.
  */
 export async function undoClaude(day: string, db: FocusDb = defaultDb): Promise<string[]> {
   return db.transaction("rw", db.tasks, db.completions, db.claudeLog, db.outbox, async () => {
     const rows = (await db.claudeLog.where("day").equals(day).toArray())
       .filter((r) => r.op !== "use" && r.undoneAt === null)
       .sort((a, b) => b.at - a.at);
+    const applied: string[] = [];
     for (const row of rows) {
       const task = await db.tasks.get(row.taskId);
       if (row.op === "add") {
-        if (task && task.deletedAt === null) await removeTask(task.id, db);
+        if (task && task.deletedAt === null) {
+          await removeTask(task.id, db);
+          applied.push(row.id);
+        }
       } else if (row.op === "tick") {
         const c = row.completionId ? await db.completions.get(row.completionId) : undefined;
-        if (c && c.undoneAt === null) await untick(c.id, db);
+        if (c && c.undoneAt === null) {
+          await untick(c.id, db);
+          applied.push(row.id);
+        }
       } else if (row.op === "change" && task && row.before) {
         const current = flatten(task);
         const restore = Object.fromEntries(
@@ -251,13 +258,16 @@ export async function undoClaude(day: string, db: FocusDb = defaultDb): Promise<
             ([k]) => JSON.stringify(current[k]) === JSON.stringify(row.after?.[k]),
           ),
         );
-        if (Object.keys(restore).length) await updateTask(task.id, restore, db);
+        if (Object.keys(restore).length) {
+          await updateTask(task.id, restore, db);
+          applied.push(row.id);
+        }
       }
       const marked = { ...row, undoneAt: Date.now() };
       await db.claudeLog.put(marked);
       await queue(db, "claude", row.id, row, marked, marked.undoneAt);
     }
-    return rows.map((r) => r.id);
+    return applied;
   });
 }
 

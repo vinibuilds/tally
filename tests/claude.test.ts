@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDb } from "../src/lib/db";
-import { clearNote, redoClaude, undoClaude, updateTask } from "../src/lib/repo";
+import { clearNote, redoClaude, removeTask, undoClaude, untick, updateTask } from "../src/lib/repo";
 import { ensureSeed } from "../src/lib/seed";
 import { type SyncTransport, syncOnce } from "../src/lib/sync";
 import { applySync, handleSyncRequest } from "../src/server/handler";
@@ -219,6 +219,37 @@ describe("taking back an Undo", () => {
       // Taking it back twice changes nothing more.
       await redoClaude(ids, phone.db);
       expect(await undoClaude(DAY, phone.db)).toHaveLength(3);
+    } finally {
+      await claude.close();
+    }
+  });
+});
+
+describe("taking back an Undo after the person removed things by hand", () => {
+  it("leaves a task they deleted and a tick they unticked removed", async () => {
+    const { phone, claude } = await ownerWithSeed("redo-hand@example.com");
+    try {
+      const added = (await call(claude, "add_task", { title: "Book dentist" })).json.added;
+      await call(claude, "add_task", { title: "Renew passport" });
+      await call(claude, "complete_task", { id: "seed-gym" });
+      await phone.sync();
+      appLater();
+      await removeTask(added.id, phone.db);
+      const gym = (await phone.db.completions.toArray()).find(
+        (c) => c.taskId === "seed-gym" && c.day === DAY,
+      );
+      await untick(gym?.id ?? "", phone.db);
+      appLater();
+      const ids = await undoClaude(DAY, phone.db);
+      // Only the task still standing was removed by the Undo.
+      expect(ids).toHaveLength(1);
+      appLater();
+      await redoClaude(ids, phone.db);
+      const titles = (await phone.db.tasks.toArray())
+        .filter((t) => t.source === "claude" && t.deletedAt === null)
+        .map((t) => t.title);
+      expect(titles).toEqual(["Renew passport"]);
+      expect((await phone.db.completions.get(gym?.id ?? ""))?.undoneAt).not.toBeNull();
     } finally {
       await claude.close();
     }
