@@ -1,9 +1,18 @@
-import type { Completion, Picture, Settings, Task } from "./types";
+import type { ClaudeLog, Completion, DayNote, Picture, Settings, Task } from "./types";
 
 /** Most changes one request carries; larger outboxes go out over several rounds. */
 export const MAX_CHANGES = 500;
 
-export type Kind = "task" | "completion" | "settings" | "picture";
+export type Kind = "task" | "completion" | "settings" | "picture" | "note" | "claude";
+export const KINDS: readonly Kind[] = [
+  "task",
+  "completion",
+  "settings",
+  "picture",
+  "note",
+  "claude",
+];
+export type AnyRecord = Task | Completion | Settings | Picture | DayNote | ClaudeLog;
 /** A record flattened to one level so every field can carry its own timestamp. */
 export type Fields = Record<string, unknown>;
 
@@ -39,7 +48,7 @@ const NESTED: Record<string, string> = { overrides: "overrides", categoryAreas: 
 /** Fields that describe this device's copy of a record, never another device's. */
 const LOCAL_ONLY = new Set(["blob", "uploaded", "purged"]);
 
-export function flatten(record: Task | Completion | Settings | Picture): Fields {
+export function flatten(record: AnyRecord): Fields {
   const out: Fields = {};
   for (const [key, value] of Object.entries(record)) {
     if (key === "id" || LOCAL_ONLY.has(key)) continue;
@@ -56,6 +65,8 @@ const EMPTY_MAPS: Record<Kind, string[]> = {
   completion: [],
   settings: ["categoryAreas"],
   picture: [],
+  note: [],
+  claude: [],
 };
 
 export function unflatten<T>(kind: Kind, fields: Fields, id: string): T {

@@ -67,6 +67,7 @@ const en = {
       'A streak survives one missed day and breaks only after two in a row. Tally says "at risk", never "lost".',
     noDepletion:
       "The order does not rely on willpower running out: that idea failed a large replication.",
+    claudeSees: "Claude sees this same reason line when you ask it what to do next.",
     sourcesTitle: "Sources",
     sources: [
       {
@@ -266,16 +267,50 @@ const en = {
     sendsTo: (host: string) =>
       `After you answer, you are sent to ${host}. Only allow it if you started this connection.`,
     sending: "Sending your answer",
-    can: "It will be able to read your tasks and progress, add and change tasks, and tick them done. It cannot reach anything else.",
+    signedInAs: (email: string) => `Signed in as ${email}`,
+    can: "It will be able to:",
+    abilities: ["Read your tasks and progress", "Add tasks", "Change tasks", "Tick tasks done"],
+    never: "It can never delete anything, and it cannot reach anything else.",
     scopes: "Asked for",
     allow: "Allow",
-    deny: "Don't allow",
+    deny: "Not now",
     signIn: "Sign in first, then you can allow or refuse this request.",
     loading: "Loading the request",
     missing:
       "This page needs a request from an app such as Claude. Start the connection from there.",
     failed: "The request could not be read. It may have expired.",
     done: "Done. Going back to the app.",
+  },
+  claude: {
+    title: "Claude",
+    signedOut:
+      "Make an account and Claude can read and plan your list. Your tasks keep working offline.",
+    address: "Address for Claude",
+    copy: "Copy",
+    copied: "Copied",
+    howCode: "In Claude Code, run:",
+    howWeb:
+      "On claude.ai, open Settings, Connectors, then add a custom connector and paste the address.",
+    lastUsed: (when: string) => `Claude last used it ${when}`,
+    neverUsed: "Claude hasn't used it yet",
+    disconnect: "Disconnect Claude",
+    disconnecting: "Disconnecting",
+    disconnected: "Claude is disconnected.",
+    nothingToDisconnect: "Claude wasn't connected, so there was nothing to disconnect.",
+    disconnectFailed: "Couldn't disconnect Claude.",
+    retry: "Try again",
+    line: (added: number, ticked: number, changed: number) =>
+      `Claude ${[
+        added ? `added ${added}` : null,
+        ticked ? `ticked ${ticked}` : null,
+        changed ? `changed ${changed}` : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}`,
+    undo: "Undo",
+    via: "via Claude",
+    noteBy: (time: string) => `Claude · ${time}`,
+    noteClear: "Clear note",
   },
   toast: {
     ticked: (t: string) => `Ticked "${t}"`,
@@ -355,6 +390,7 @@ const ptBR: Strings = {
       'Uma sequência sobrevive a um dia perdido e só quebra com dois seguidos. O Tally diz "em risco", nunca "perdida".',
     noDepletion:
       "A ordem não depende de a força de vontade acabar: essa ideia falhou em uma grande replicação.",
+    claudeSees: "O Claude vê esta mesma linha de motivo quando você pergunta o que fazer agora.",
     sourcesTitle: "Fontes",
     sources: [
       {
@@ -561,15 +597,54 @@ const ptBR: Strings = {
     sendsTo: (host: string) =>
       `Depois da sua resposta, você vai para ${host}. Só permita se foi você quem iniciou esta conexão.`,
     sending: "Enviando sua resposta",
-    can: "Poderá ler suas tarefas e seu progresso, criar e alterar tarefas e marcá-las como feitas. Não alcança mais nada.",
+    signedInAs: (email: string) => `Conectado como ${email}`,
+    can: "Ele poderá:",
+    abilities: [
+      "Ler suas tarefas e seu progresso",
+      "Criar tarefas",
+      "Alterar tarefas",
+      "Marcar tarefas como feitas",
+    ],
+    never: "Ele nunca pode apagar nada e não alcança mais nada.",
     scopes: "Pedido",
     allow: "Permitir",
-    deny: "Não permitir",
+    deny: "Agora não",
     signIn: "Entre primeiro; depois você pode permitir ou recusar este pedido.",
     loading: "Carregando o pedido",
     missing: "Esta página precisa de um pedido de um app como o Claude. Inicie a conexão por lá.",
     failed: "Não foi possível ler o pedido. Ele pode ter expirado.",
     done: "Pronto. Voltando para o app.",
+  },
+  claude: {
+    title: "Claude",
+    signedOut:
+      "Crie uma conta e o Claude pode ler e planejar sua lista. Suas tarefas continuam funcionando offline.",
+    address: "Endereço para o Claude",
+    copy: "Copiar",
+    copied: "Copiado",
+    howCode: "No Claude Code, execute:",
+    howWeb:
+      "No claude.ai, abra Configurações, Conectores, adicione um conector personalizado e cole o endereço.",
+    lastUsed: (when: string) => `O Claude usou pela última vez ${when}`,
+    neverUsed: "O Claude ainda não usou",
+    disconnect: "Desconectar o Claude",
+    disconnecting: "Desconectando",
+    disconnected: "O Claude foi desconectado.",
+    nothingToDisconnect: "O Claude não estava conectado, então não havia o que desconectar.",
+    disconnectFailed: "Não foi possível desconectar o Claude.",
+    retry: "Tentar de novo",
+    line: (added: number, ticked: number, changed: number) =>
+      `Claude ${[
+        added ? `criou ${added}` : null,
+        ticked ? `marcou ${ticked}` : null,
+        changed ? `alterou ${changed}` : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}`,
+    undo: "Desfazer",
+    via: "via Claude",
+    noteBy: (time: string) => `Claude · ${time}`,
+    noteClear: "Limpar nota",
   },
   toast: {
     ticked: (t: string) => `Marcada: "${t}"`,

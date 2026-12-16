@@ -3,22 +3,26 @@ import type { JWTPayload } from "jose";
 import { z } from "zod";
 import { dayKey, minutesOfDay } from "../lib/day";
 import { rank } from "../lib/rank";
-import { reasonText } from "../lib/reason";
+import { reasonLine } from "../lib/reason";
 import { activeCompletion, isDueOn } from "../lib/recurrence";
+import { CLAUDE_USE_ID } from "../lib/repo";
 import { daysBetween, habitStats, habitsOf, tallyDays } from "../lib/stats";
-import { dictionaries } from "../lib/strings";
-import { changedFields } from "../lib/sync-core";
+import { dictionaries, type Strings } from "../lib/strings";
+import { changedFields, flatten } from "../lib/sync-core";
 import {
   AREAS,
   type Area,
   CATEGORIES,
   type CategoryId,
+  type ClaudeLog,
   type Completion,
+  type DayNote,
   type Importance,
+  MAX_NOTE,
   type Task,
 } from "../lib/types";
 import { asUser, change, type FocusData, loadAll, writeChange } from "./focus-data";
-import type { Store } from "./handler";
+import type { Sql, Store } from "./handler";
 
 /** Reads one picture's bytes from the private bucket as the signed-in person. Null when it is not there. */
 export type PictureReader = (args: {
@@ -38,7 +42,6 @@ export interface ToolContext {
   now: () => Date;
 }
 
-const t = dictionaries.en;
 const EFFORT: Record<string, number> = { S: 15, M: 30, L: 60 };
 const IMPORTANCE: Record<string, Importance> = { low: 1, normal: 2, high: 3 };
 const IMPORTANCE_NAME = ["", "low", "normal", "high"] as const;
@@ -153,16 +156,36 @@ function todayList(data: FocusData, when: ReturnType<typeof moment>, only?: Area
   return { todo, done };
 }
 
-const ranked = (r: ReturnType<typeof rank>[number], position: number) => ({
+/** The reason is the line the app shows under "Do this first", in the person's own language. */
+const ranked = (r: ReturnType<typeof rank>[number], position: number, t: Strings) => ({
   position,
   ...view(r.task),
   step: r.step,
-  reason: reasonText(r, t),
+  reason: reasonLine(r, t),
 });
+
+const wordsOf = (data: FocusData) => dictionaries[data.settings.language];
 
 const isOpen = (task: Task, completions: Completion[]) =>
   task.deletedAt === null &&
   (task.weekdays !== null || !completions.some((c) => c.taskId === task.id && c.undoneAt === null));
+
+/** Writes what a change did, with the old values, in the same transaction as the change itself. */
+async function logChange(
+  sql: Sql,
+  entry: Pick<ClaudeLog, "batch" | "op" | "taskId" | "day" | "at"> &
+    Partial<Pick<ClaudeLog, "completionId" | "before" | "after">>,
+) {
+  const row: ClaudeLog = {
+    id: crypto.randomUUID(),
+    completionId: null,
+    before: null,
+    after: null,
+    undoneAt: null,
+    ...entry,
+  };
+  await writeChange(sql, change("claude", row.id, row, row.at));
+}
 
 function find(data: FocusData, id: string): Task {
   const task = data.tasks.find((x) => x.id === id);
@@ -170,12 +193,32 @@ function find(data: FocusData, id: string): Task {
   return task;
 }
 
-function guard<A, C extends CallContext>(
+/** Remembers when Claude last called a tool, so Settings can say so. One row per person. */
+async function touch(store: Store, claims: JWTPayload, at: number) {
+  const use: ClaudeLog = {
+    id: CLAUDE_USE_ID,
+    batch: "",
+    op: "use",
+    taskId: "",
+    completionId: null,
+    day: "",
+    at,
+    before: null,
+    after: null,
+    undoneAt: null,
+  };
+  await asUser(store, claims, (sql) => writeChange(sql, change("claude", use.id, use, at)));
+}
+
+function guardWith<A, C extends CallContext>(
+  tools: ToolContext,
   run: (args: A, claims: JWTPayload, token: string) => Promise<unknown>,
 ) {
   return async (args: A, ctx: C) => {
     try {
-      return reply(await run(args, claimsOf(ctx), ctx.http?.authInfo?.token ?? ""));
+      const claims = claimsOf(ctx);
+      await touch(tools.store, claims, tools.now().getTime());
+      return reply(await run(args, claims, ctx.http?.authInfo?.token ?? ""));
     } catch (e) {
       if (e instanceof ToolError) return fail(e.message);
       throw e;
@@ -185,6 +228,9 @@ function guard<A, C extends CallContext>(
 
 /** Every tool reads and writes the signed-in person's Focus records and nothing else. */
 export function registerFocusTools(server: McpServer, ctx: ToolContext) {
+  const guard = <A, C extends Parameters<typeof claimsOf>[0]>(
+    run: (args: A, claims: JWTPayload) => Promise<unknown>,
+  ) => guardWith<A, C>(ctx, run);
   const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
   const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
@@ -201,9 +247,10 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       const data = await asUser(ctx.store, claims, loadAll);
       const when = moment(ctx, data);
       const { todo, done } = todayList(data, when, only);
+      const t = wordsOf(data);
       return {
         day: when.today,
-        todo: todo.map((r, i) => ranked(r, i + 1)),
+        todo: todo.map((r, i) => ranked(r, i + 1, t)),
         done: done.map(view),
       };
     }),
@@ -223,11 +270,12 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       const when = moment(ctx, data);
       const { todo } = todayList(data, when);
       const first = todo[0];
+      const t = wordsOf(data);
       if (!first) return { day: when.today, next: null, message: t.today.nothingLeft };
       return {
         day: when.today,
-        next: ranked(first, 1),
-        after: todo.slice(1, 4).map((r, i) => ranked(r, i + 2)),
+        next: ranked(first, 1, t),
+        after: todo.slice(1, 4).map((r, i) => ranked(r, i + 2, t)),
       };
     }),
   );
@@ -341,6 +389,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       return asUser(ctx.store, claims, async (sql) => {
         const data = await loadAll(sql);
         const when = moment(ctx, data);
+        const batch = crypto.randomUUID();
         const cat = args.category ?? "other";
         const now = when.now.getTime();
         const task: Task = {
@@ -360,11 +409,13 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
           externalId: null,
           project: args.project ?? null,
           overrides: {},
+          batch,
           createdAt: now,
           updatedAt: now,
           deletedAt: null,
         };
         await writeChange(sql, change("task", task.id, task, now));
+        await logChange(sql, { batch, op: "add", taskId: task.id, day: when.today, at: now });
         return { added: view(task) };
       });
     }),
@@ -409,6 +460,16 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
           fields: { ...fields, updatedAt: now },
           t: now,
         });
+        const was = flatten(before);
+        await logChange(sql, {
+          batch: crypto.randomUUID(),
+          op: "change",
+          taskId: after.id,
+          day: moment(ctx, data).today,
+          at: now,
+          before: Object.fromEntries(Object.keys(fields).map((k) => [k, was[k] ?? null])),
+          after: fields,
+        });
         return { updated: view(after) };
       });
     }),
@@ -437,6 +498,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
           ? activeCompletion(data.completions, id, when.today)
           : data.completions.find((c) => c.taskId === id && c.undoneAt === null);
         if (existing) return { alreadyDone: { day: existing.day, note: existing.note } };
+        const batch = crypto.randomUUID();
         const done: Completion = {
           id: crypto.randomUUID(),
           taskId: id,
@@ -444,6 +506,8 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
           doneAt: when.now.getTime(),
           note: note ?? "",
           undoneAt: null,
+          source: "claude",
+          batch,
         };
         // The app matches a one-off's tick to its planned day, so a task planned for later moves to today first.
         if (!task.weekdays && task.day && task.day > when.today)
@@ -454,6 +518,24 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
             t: done.doneAt,
           });
         await writeChange(sql, change("completion", done.id, done, done.doneAt));
+        if (!task.weekdays && task.day && task.day > when.today)
+          await logChange(sql, {
+            batch,
+            op: "change",
+            taskId: id,
+            day: when.today,
+            at: done.doneAt,
+            before: { day: task.day },
+            after: { day: when.today },
+          });
+        await logChange(sql, {
+          batch,
+          op: "tick",
+          taskId: id,
+          completionId: done.id,
+          day: when.today,
+          at: done.doneAt,
+        });
         return { completed: { task: task.title, day: done.day, note: done.note } };
       });
     }),
@@ -486,10 +568,63 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
           note,
           undoneAt: at,
           log: true,
+          source: "claude",
+          batch: crypto.randomUUID(),
         };
         await writeChange(sql, change("completion", entry.id, entry, at));
         return { logged: { task: task.title, day: entry.day, note } };
       });
+    }),
+  );
+
+  server.registerTool(
+    "write_day_note",
+    {
+      title: "Write today's note",
+      description: `Leaves one short note (at most ${MAX_NOTE} characters) for a day, shown in Tally above "Do this first" and signed Claude. Replaces that day's note. The person can clear it. day (YYYY-MM-DD) defaults to today. Changes Focus data only.`,
+      inputSchema: z.strictObject({
+        text: z.string().trim().min(1).max(MAX_NOTE),
+        day: dayString.optional(),
+      }),
+      annotations: { ...write, idempotentHint: true },
+    },
+    guard(async ({ text, day }, claims) => {
+      return asUser(ctx.store, claims, async (sql) => {
+        const data = await loadAll(sql);
+        const when = moment(ctx, data);
+        const at = when.now.getTime();
+        const note: DayNote = {
+          id: day ?? when.today,
+          text,
+          by: "claude",
+          at,
+          updatedAt: at,
+        };
+        await writeChange(sql, change("note", note.id, note, at));
+        return { noted: { day: note.id, text } };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "get_day_note",
+    {
+      title: "Read a day's note",
+      description:
+        'Returns the note shown above "Do this first" for a day (default today), or null when there is none or the person cleared it. Changes nothing.',
+      inputSchema: z.strictObject({ day: dayString.optional() }),
+      annotations: read,
+    },
+    guard(async ({ day }, claims) => {
+      const data = await asUser(ctx.store, claims, loadAll);
+      const key = day ?? moment(ctx, data).today;
+      const note = data.notes.find((n) => n.id === key);
+      return {
+        day: key,
+        note: note?.text
+          ? { text: note.text, by: "Claude", at: new Date(note.at).toISOString() }
+          : null,
+      };
     }),
   );
 

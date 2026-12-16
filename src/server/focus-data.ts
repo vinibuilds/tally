@@ -1,7 +1,9 @@
 import type { JWTPayload } from "jose";
 import { type Change, flatten, type Kind, unflatten } from "../lib/sync-core";
 import {
+  type ClaudeLog,
   type Completion,
+  type DayNote,
   DEFAULT_SETTINGS,
   type Picture,
   type Settings,
@@ -15,6 +17,8 @@ export interface FocusData {
   /** Details only: the images stay in the private bucket. */
   pictures: Omit<Picture, "blob" | "uploaded" | "purged">[];
   settings: Settings;
+  notes: DayNote[];
+  claudeLog: ClaudeLog[];
 }
 
 /** Runs `fn` as the signed-in user, so row-level security limits every statement to their own rows. */
@@ -31,7 +35,14 @@ export function asUser<T>(
 
 export async function loadAll(sql: Sql): Promise<FocusData> {
   const { rows } = await sql.query("select kind, id, data from focus.records order by seq");
-  const data: FocusData = { tasks: [], completions: [], pictures: [], settings: DEFAULT_SETTINGS };
+  const data: FocusData = {
+    tasks: [],
+    completions: [],
+    pictures: [],
+    settings: DEFAULT_SETTINGS,
+    notes: [],
+    claudeLog: [],
+  };
   for (const r of rows) {
     const kind = r.kind as Kind;
     const id = r.id as string;
@@ -40,6 +51,8 @@ export async function loadAll(sql: Sql): Promise<FocusData> {
     else if (kind === "completion")
       data.completions.push(unflatten<Completion>("completion", fields, id));
     else if (kind === "picture") data.pictures.push(unflatten("picture", fields, id));
+    else if (kind === "note") data.notes.push(unflatten<DayNote>("note", fields, id));
+    else if (kind === "claude") data.claudeLog.push(unflatten<ClaudeLog>("claude", fields, id));
     else if (id === "main") {
       const stored = unflatten<Settings>("settings", fields, id);
       data.settings = {

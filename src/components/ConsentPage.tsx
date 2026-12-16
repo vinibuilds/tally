@@ -10,7 +10,7 @@ type View =
   | { kind: "signIn" }
   | { kind: "missing" }
   | { kind: "failed" }
-  | { kind: "ask"; client: string; scope: string; host: string }
+  | { kind: "ask"; client: string; scope: string; host: string; email: string }
   | { kind: "done" };
 
 const clean = (url: string) => {
@@ -50,6 +50,7 @@ export function ConsentPage() {
         scope: data.scope,
         // The client names itself, so the address it sends the person to is shown beside the name.
         host: new URL(data.redirect_uri).host,
+        email: session.session.user.email ?? "",
       });
     })().catch(() => setView({ kind: "failed" }));
   }, [id, attempt, t.consent.unnamedApp]);
@@ -120,7 +121,21 @@ export function ConsentPage() {
       {view.kind === "ask" && (
         <>
           <p>{t.consent.intro(view.client, t.appName)}</p>
-          <p className="text-sm text-muted">{t.consent.can}</p>
+          {view.email && (
+            <p className="font-mono text-xs text-muted">{t.consent.signedInAs(view.email)}</p>
+          )}
+          <p className="text-sm font-medium">{t.consent.can}</p>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+            {t.consent.abilities.map((a) => (
+              <li key={a} className="flex gap-2">
+                <span aria-hidden="true" className="text-done">
+                  ✓
+                </span>
+                {a}
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted">{t.consent.never}</p>
           <p className="text-sm font-medium">{t.consent.sendsTo(view.host)}</p>
           {sending && <p role="status">{t.consent.sending}</p>}
           {view.scope && (

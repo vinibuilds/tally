@@ -1,6 +1,7 @@
 import type { JWTPayload } from "jose";
 import {
   type Change,
+  KINDS,
   MAX_CHANGES,
   mergeChange,
   type SyncedRecord,
@@ -21,7 +22,7 @@ export interface Store {
 
 export const PAGE = 500;
 const MAX_BODY = 2_000_000;
-const KINDS = new Set(["task", "completion", "settings", "picture"]);
+const KIND_SET = new Set<string>(KINDS);
 
 /**
  * Every statement after this runs as the signed-in user, so the row-level-security policy,
@@ -41,7 +42,7 @@ function parse(body: unknown): SyncRequest {
   if (b.changes.length > MAX_CHANGES) throw new Error("too many changes");
   for (const c of b.changes as Change[]) {
     if (
-      !KINDS.has(c?.kind) ||
+      !KIND_SET.has(c?.kind) ||
       typeof c.id !== "string" ||
       !c.id ||
       c.id.length > 100 ||

@@ -31,6 +31,8 @@ export interface Task {
   externalId: string | null;
   project: string | null;
   overrides: Record<string, DayOverride>;
+  /** Set on a task Claude added: the id of the MCP call that wrote it, so Undo can find it. */
+  batch?: string;
   createdAt: number;
   updatedAt: number;
   deletedAt: number | null;
@@ -46,6 +48,45 @@ export interface Completion {
   undoneAt: number | null;
   /** A progress note on a task that is not done: stored undone from the start, so no screen counts it as a tick. */
   log?: boolean;
+  /** Absent for a tick made in the app. */
+  source?: Source;
+  /** The MCP call that wrote this completion. */
+  batch?: string;
+}
+
+/** The one-line note for a day. Claude writes it; the person can clear it (empty text). */
+export interface DayNote {
+  /** The day key it belongs to. */
+  id: string;
+  text: string;
+  by: "claude";
+  /** When Claude wrote it. */
+  at: number;
+  updatedAt: number;
+}
+
+export const MAX_NOTE = 140;
+
+/**
+ * What one Claude write did, with the old values it overwrote, so Undo can reverse it with the app's own
+ * rules. `use` is a single row (id "last-use") that remembers when Claude last called any tool.
+ */
+export interface ClaudeLog {
+  id: string;
+  batch: string;
+  op: "add" | "tick" | "change" | "use";
+  taskId: string;
+  /** For a tick: the completion it made. */
+  completionId: string | null;
+  /** Day key the change counts for on Today. */
+  day: string;
+  at: number;
+  /** For a change: the fields it overwrote, with their earlier values. */
+  before: Record<string, unknown> | null;
+  /** For a change: the values it wrote, so Undo leaves a field alone that the person has edited since. */
+  after: Record<string, unknown> | null;
+  /** Set when Undo reversed this change. */
+  undoneAt: number | null;
 }
 
 /**

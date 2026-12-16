@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { addDays, dayLabel, minutesOfDay } from "../lib/day";
 import { rank } from "../lib/rank";
-import { reasonText } from "../lib/reason";
+import { reasonLine } from "../lib/reason";
 import { activeCompletion, isDueOn, isMissed } from "../lib/recurrence";
-import { reTick, tick, untick, updateTask } from "../lib/repo";
+import { clearNote, reTick, tick, undoClaude, untick, updateTask } from "../lib/repo";
 import { type Ctx, yearGrid } from "../lib/stats";
 import { stepCount, toggleStep } from "../lib/steps";
 import { localeOf } from "../lib/strings";
-import type { Area, Completion, Picture, Settings, Task } from "../lib/types";
+import type { Area, ClaudeLog, Completion, DayNote, Picture, Settings, Task } from "../lib/types";
 import { AREAS } from "../lib/types";
 import { livePictures, usePictureUrl } from "../lib/usePictureUrl";
 import { useStrings } from "../strings-context";
@@ -30,6 +30,8 @@ export interface TodayProps {
   yesterdayTally: number | null;
   pictures: Picture[];
   userId: string | null;
+  notes: DayNote[];
+  claudeLog: ClaudeLog[];
 }
 
 export function TodayTab({
@@ -44,6 +46,8 @@ export function TodayTab({
   yesterdayTally,
   pictures,
   userId,
+  notes,
+  claudeLog,
 }: TodayProps) {
   const t = useStrings();
   const toast = useToast();
@@ -79,6 +83,11 @@ export function TodayTab({
 
   const pageTask = tasks.find((x) => x.id === pageId && x.deletedAt === null) ?? null;
   const pageDone = pageTask ? activeCompletion(completions, pageTask.id, viewDay) : undefined;
+
+  const mine = claudeLog.filter((r) => r.op !== "use" && r.day === today && r.undoneAt === null);
+  const count = (op: ClaudeLog["op"]) => mine.filter((r) => r.op === op).length;
+  const note = notes.find((n) => n.id === viewDay && n.text !== "");
+
   const loc = localeOf(settings.language);
   const ctx: Ctx = { tasks, completions, today, dayStart: settings.dayStart };
   const grid = yearGrid(ctx);
@@ -116,6 +125,22 @@ export function TodayTab({
         />
       </section>
 
+      {isToday && mine.length > 0 && (
+        <p
+          data-claude-line
+          className="flex items-center justify-between gap-3 rounded-md border-[1.5px] border-claude bg-surface px-4 py-1 text-sm lg:col-span-2"
+        >
+          <span>{t.claude.line(count("add"), count("tick"), count("change"))}</span>
+          <button
+            type="button"
+            onClick={() => undoClaude(today)}
+            className="min-h-11 font-mono text-xs font-semibold underline"
+          >
+            {t.claude.undo}
+          </button>
+        </p>
+      )}
+
       {isToday && yesterdayTally !== null && (
         <p className="font-mono text-sm text-muted lg:col-span-2">
           {t.today.yesterdayTally(yesterdayTally)}
@@ -135,6 +160,29 @@ export function TodayTab({
       </fieldset>
 
       <div className="flex flex-col gap-5">
+        {note && (
+          <figure
+            data-day-note
+            className="m-0 flex items-start justify-between gap-3 rounded-md border-[1.5px] border-claude bg-surface p-4"
+          >
+            <blockquote className="m-0 min-w-0">
+              <p className="break-words font-display text-base">{note.text}</p>
+              <figcaption className="mt-1 font-mono text-xs text-muted">
+                {t.claude.noteBy(
+                  new Date(note.at).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" }),
+                )}
+              </figcaption>
+            </blockquote>
+            <button
+              type="button"
+              onClick={() => clearNote(note.id)}
+              aria-label={t.claude.noteClear}
+              className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-muted"
+            >
+              ✕
+            </button>
+          </figure>
+        )}
         {first ? (
           <section
             aria-labelledby="first-h"
@@ -155,9 +203,7 @@ export function TodayTab({
               <CheckIcon on={false} />
               <span className="flex-1">
                 <span className="block font-display text-lg font-semibold">{first.task.title}</span>
-                <span className="block text-sm text-muted">
-                  {reasonText(first, t)} · {t.today.minutes(first.task.minutes)}
-                </span>
+                <span className="block text-sm text-muted">{reasonLine(first, t)}</span>
               </span>
             </button>
             <button
@@ -310,6 +356,14 @@ function Row({
         </span>
         <span className="block font-mono text-xs text-muted">
           {details.filter(Boolean).join(" · ")}
+          {task.source === "claude" && (
+            <span
+              data-via-claude
+              className="ml-2 rounded-[3px] border border-claude px-1.5 py-px text-[10px] font-semibold text-claude"
+            >
+              {t.claude.via}
+            </span>
+          )}
         </span>
       </button>
       {thumb && (

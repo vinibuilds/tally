@@ -36,6 +36,7 @@ export function WhySheet({
           <p className="mt-4 text-sm">{w.inside}</p>
           <p className="mt-2 text-sm">{w.streak}</p>
           <p className="mt-2 text-sm text-muted">{w.noDepletion}</p>
+          <p className="mt-2 text-sm">{w.claudeSees}</p>
           <h4 className="mt-5 text-sm font-semibold text-muted">{w.sourcesTitle}</h4>
           <ul className="mt-2 flex flex-col gap-2 text-sm">
             {w.sources.map((s) => (

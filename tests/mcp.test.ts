@@ -154,11 +154,12 @@ describe("tools", () => {
     expect(client.getServerVersion()?.name).toBe("tally");
   });
 
-  it("lists the nine tools, each saying what it changes", async () => {
+  it("lists the eleven tools, each saying what it changes", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
       "add_task",
       "complete_task",
+      "get_day_note",
       "get_progress",
       "get_task",
       "list_tasks",
@@ -166,8 +167,16 @@ describe("tools", () => {
       "log_progress",
       "update_task",
       "what_next",
+      "write_day_note",
     ]);
-    const reads = ["list_today", "what_next", "list_tasks", "get_task", "get_progress"];
+    const reads = [
+      "list_today",
+      "what_next",
+      "list_tasks",
+      "get_task",
+      "get_progress",
+      "get_day_note",
+    ];
     for (const tool of tools) {
       expect(tool.description).toContain(
         reads.includes(tool.name) ? "Changes nothing." : "Changes Tally data only.",
@@ -181,7 +190,8 @@ describe("tools", () => {
     expect(next.next).toMatchObject({
       title: "Post on Instagram",
       step: 2,
-      reason: "Skipped last time. Ticking it today keeps your 2-day run going",
+      // The line under "Do this first" in the app: the reason, then the effort.
+      reason: "Skipped last time. Ticking it today keeps your 2-day run going · 15 min",
     });
     expect(next.after.map((x: { title: string }) => x.title)).toEqual(["Gym", "Jiu-jitsu"]);
     const today = (await call(client, "list_today")).json;

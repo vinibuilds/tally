@@ -1,6 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useState } from "react";
 import { db } from "../lib/db";
 import { saveSettings } from "../lib/repo";
+import { localeOf } from "../lib/strings";
+import { supabase } from "../lib/supabase";
 import { exportData } from "../lib/sync";
 import type { Language, Settings } from "../lib/types";
 import type { SyncState } from "../lib/useSync";
@@ -14,11 +17,14 @@ export function SettingsSheet({
   onOpenChange,
   settings,
   sync,
+  lastClaudeUse,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   settings: Settings;
   sync: SyncState;
+  /** When Claude last called a tool, from the synced use record. */
+  lastClaudeUse: number | null;
 }) {
   const t = useStrings();
   const save = (patch: Partial<Settings>) => saveSettings(settings, patch);
@@ -33,6 +39,32 @@ export function SettingsSheet({
     a.click();
     // iPhone Safari fetches the file only after its download prompt is confirmed.
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
+  const address = `${window.location.origin}/api/mcp`;
+  const [copied, setCopied] = useState(false);
+  const [disconnect, setDisconnect] = useState<"idle" | "busy" | "done" | "none" | "failed">(
+    "idle",
+  );
+  const copy = async () => {
+    await navigator.clipboard.writeText(address);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  // Revoking the grant ends Claude's tokens at Supabase, so its next call is refused.
+  const revoke = async () => {
+    if (!supabase) return;
+    setDisconnect("busy");
+    try {
+      const { data, error } = await supabase.auth.oauth.listGrants();
+      if (error) throw error;
+      for (const grant of data ?? []) {
+        const res = await supabase.auth.oauth.revokeGrant({ clientId: grant.client.id });
+        if (res.error) throw res.error;
+      }
+      setDisconnect(data?.length ? "done" : "none");
+    } catch {
+      setDisconnect("failed");
+    }
   };
   const time = (value: string, on: (v: string) => void, id: string, text: string) => (
     <div className="flex flex-col gap-1">
@@ -114,6 +146,72 @@ export function SettingsSheet({
                 <p className="text-sm">{t.settings.signedInAs(sync.email)}</p>
                 <Chip onClick={sync.signOut}>{t.settings.signOut}</Chip>
               </div>
+            )}
+          </section>
+          <section className="flex flex-col gap-2" aria-labelledby="claude-h" data-claude-section>
+            <h3 id="claude-h" className="text-sm font-medium">
+              {t.claude.title}
+            </h3>
+            {sync.email === null ? (
+              <p className="text-sm text-muted">{t.claude.signedOut}</p>
+            ) : (
+              <>
+                <label htmlFor="claude-address" className="text-sm text-muted">
+                  {t.claude.address}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="claude-address"
+                    readOnly
+                    value={address}
+                    className={`${field} min-w-0 flex-1 font-mono text-xs`}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                  <Chip onClick={copy}>{copied ? t.claude.copied : t.claude.copy}</Chip>
+                </div>
+                <p className="text-sm text-muted">{t.claude.howCode}</p>
+                <code className="block rounded-md border-[1.5px] border-line bg-surface p-2 font-mono text-xs break-all whitespace-pre-wrap">
+                  claude mcp add --transport http tally {address}
+                </code>
+                <p className="text-sm text-muted">{t.claude.howWeb}</p>
+                <p className="font-mono text-xs text-muted" data-claude-last-used>
+                  {lastClaudeUse === null
+                    ? t.claude.neverUsed
+                    : t.claude.lastUsed(
+                        new Date(lastClaudeUse).toLocaleString(localeOf(settings.language), {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        }),
+                      )}
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Chip onClick={revoke} disabled={disconnect === "busy"}>
+                    {disconnect === "busy" ? t.claude.disconnecting : t.claude.disconnect}
+                  </Chip>
+                  {disconnect === "done" && (
+                    <p role="status" className="text-sm">
+                      {t.claude.disconnected}
+                    </p>
+                  )}
+                  {disconnect === "none" && (
+                    <p role="status" className="text-sm">
+                      {t.claude.nothingToDisconnect}
+                    </p>
+                  )}
+                  {disconnect === "failed" && (
+                    <p role="alert" className="text-sm">
+                      {t.claude.disconnectFailed}{" "}
+                      <button
+                        type="button"
+                        className="min-h-11 font-medium underline"
+                        onClick={revoke}
+                      >
+                        {t.claude.retry}
+                      </button>
+                    </p>
+                  )}
+                </div>
+              </>
             )}
           </section>
           <section className="flex flex-col gap-2">

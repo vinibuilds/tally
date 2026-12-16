@@ -34,6 +34,8 @@ export function App() {
   const tasks = useLiveQuery(() => db.tasks.toArray(), [], []);
   const completions = useLiveQuery(() => db.completions.toArray(), [], []);
   const pictures = useLiveQuery(() => db.pictures.toArray(), [], []);
+  const notes = useLiveQuery(() => db.notes.toArray(), [], []);
+  const claudeLog = useLiveQuery(() => db.claudeLog.toArray(), [], []);
   const stored = useLiveQuery(() => db.settings.get("main"), []);
   const settings = stored ?? DEFAULT_SETTINGS;
   const t = dictionaries[settings.language];
@@ -149,6 +151,8 @@ export function App() {
                 yesterdayTally={yesterdayTally}
                 pictures={pictures}
                 userId={sync.userId}
+                notes={notes}
+                claudeLog={claudeLog}
               />
             )}
             {tab === "areas" && <AreasTab tasks={tasks} settings={settings} />}
@@ -203,6 +207,7 @@ export function App() {
             onOpenChange={setSettingsOpen}
             settings={settings}
             sync={sync}
+            lastClaudeUse={claudeLog.find((r) => r.op === "use")?.at ?? null}
           />
         </div>
       </ToastProvider>

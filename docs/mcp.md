@@ -29,22 +29,35 @@ slash). Vercel passes the host on its own, and setting it pins the resource to t
 
 ## Tools
 
-| Tool                                  | Changes                                                                           |
-| ------------------------------------- | --------------------------------------------------------------------------------- |
-| `list_today(area?)`                   | Nothing. Today's list in Focus order with each reason, and what is done.          |
-| `what_next()`                         | Nothing. The one task to do first (the four-step order) and the next three.       |
-| `list_tasks(area?, status?, source?)` | Nothing. Up to 200 tasks; status `open` (default), `done`, `deleted` or `all`.    |
-| `get_task(id)`                        | Nothing. One task, notes, recent completions, streak, up to 4 pictures as images. |
-| `add_task(...)`                       | Adds a task with source `claude`. Optional `project` names the repository.        |
-| `update_task(id, ...)`                | Title, notes, effort (S/M/L), importance, deadline, project.                      |
-| `complete_task(id, note?)`            | Ticks the task done for today.                                                    |
-| `log_progress(id, note)`              | Saves a progress note without ticking the task.                                   |
-| `get_progress(from, to)`              | Nothing. What was done and noted per day, planned versus done, habit streaks.     |
+| Tool                                  | Changes                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `list_today(area?)`                   | Nothing. Today's list in Focus order with each reason, and what is done.                 |
+| `what_next()`                         | Nothing. The one task to do first (the four-step order) and the next three.              |
+| `list_tasks(area?, status?, source?)` | Nothing. Up to 200 tasks; status `open` (default), `done`, `deleted` or `all`.           |
+| `get_task(id)`                        | Nothing. One task, notes, recent completions, streak, up to 4 pictures as images.        |
+| `add_task(...)`                       | Adds a task with source `claude`. Optional `project` names the repository.               |
+| `update_task(id, ...)`                | Title, notes, effort (S/M/L), importance, deadline, project.                             |
+| `complete_task(id, note?)`            | Ticks the task done for today.                                                           |
+| `log_progress(id, note)`              | Saves a progress note without ticking the task.                                          |
+| `write_day_note(text, day?)`          | One note of up to 140 characters for a day (default today), shown above "Do this first". |
+| `get_day_note(day?)`                  | Nothing. The day's note, or null when none or the person cleared it.                     |
+| `get_progress(from, to)`              | Nothing. What was done and noted per day, planned versus done, habit streaks.            |
 
 Notes are Markdown (headings, bold, lists, links, quotes, `- [ ]` steps); the app shows steps as tickable and counts
 them on the row. `get_task` reads the task's newest pictures (up to 4) from the private `pictures` bucket with the
 caller's own token, so the bucket's rules decide what it can see. It needs `SUPABASE_URL`; set `SUPABASE_ANON_KEY` too
 if the project's gateway asks for an `apikey` header. Without them it returns the task and no images.
+
+Every write is stamped `source: claude` with a batch id (one per call). `add_task`, `complete_task` and
+`update_task` also write a `claude` record that holds what the call did and the values it overwrote, so Today can say
+"Claude added 2, ticked 1" and **Undo** can reverse the day's changes with the app's own rules: an added task is
+soft-deleted, a tick gets `undoneAt`, and a changed field gets its old value back as a new write (a field the person
+edited since is left alone). Progress notes are stamped but not part of Undo. Every tool call also refreshes one
+`claude` record (`last-use`) that Settings shows as "Claude last used it". The day note and these records sync as
+their own record kinds (`note`, `claude`, migration `0003`).
+
+`what_next` and `list_today` return the exact reason line Today shows (reason, then effort, in the person's
+language), from `reasonLine` in `src/lib/reason.ts`.
 
 Writes use the sync merge: each field takes the later write, so a change from Claude and one from the phone both
 survive when they touch different fields. A progress note is stored as an already-undone completion marked `log`, so

@@ -78,7 +78,7 @@ test("refusing sends a deny and nothing is approved", async ({ page }, testInfo)
     route.fulfill({ contentType: "text/html", body: "<p>refused</p>" }),
   );
   await page.goto("/oauth/consent?authorization_id=abc123");
-  await page.getByRole("button", { name: "Don't allow" }).click();
+  await page.getByRole("button", { name: "Not now" }).click();
   await expect(page).toHaveURL(`http://localhost:${PORT}/back?error=access_denied`);
   expect(decisions).toEqual([{ action: "deny" }]);
 });

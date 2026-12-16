@@ -1,5 +1,5 @@
 import { db as defaultDb, type FocusDb } from "./db";
-import { type Change, changedFields, type Kind } from "./sync-core";
+import { type Change, changedFields, flatten, type Kind } from "./sync-core";
 import {
   type Area,
   type CategoryId,
@@ -11,6 +11,8 @@ import {
   type Settings,
   type Task,
 } from "./types";
+
+export const CLAUDE_USE_ID = "last-use";
 
 export type TaskDraft = Pick<
   Task,
@@ -213,3 +215,49 @@ async function setRemoved(id: string, removedAt: number | null, db: FocusDb) {
 export const removePicture = (id: string, db: FocusDb = defaultDb) =>
   setRemoved(id, Date.now(), db);
 export const restorePicture = (id: string, db: FocusDb = defaultDb) => setRemoved(id, null, db);
+
+/** The person clears Claude's note for a day. The record stays, empty, so the clear syncs like any edit. */
+export async function clearNote(day: string, db: FocusDb = defaultDb) {
+  await db.transaction("rw", db.notes, db.outbox, async () => {
+    const before = await db.notes.get(day);
+    if (!before || before.text === "") return;
+    const now = Date.now();
+    const after = { ...before, text: "", updatedAt: now };
+    await db.notes.put(after);
+    await queue(db, "note", day, before, after, now);
+  });
+}
+
+/**
+ * Reverse everything Claude changed for `day` that is not yet undone, newest first, with the app's own
+ * rules: an added task is soft-deleted, a tick gets `undoneAt`, and a changed field gets its old value
+ * back as a new write, unless the person has edited that field since. Returns how many changes it reversed.
+ */
+export async function undoClaude(day: string, db: FocusDb = defaultDb): Promise<number> {
+  return db.transaction("rw", db.tasks, db.completions, db.claudeLog, db.outbox, async () => {
+    const rows = (await db.claudeLog.where("day").equals(day).toArray())
+      .filter((r) => r.op !== "use" && r.undoneAt === null)
+      .sort((a, b) => b.at - a.at);
+    for (const row of rows) {
+      const task = await db.tasks.get(row.taskId);
+      if (row.op === "add") {
+        if (task && task.deletedAt === null) await removeTask(task.id, db);
+      } else if (row.op === "tick") {
+        const c = row.completionId ? await db.completions.get(row.completionId) : undefined;
+        if (c && c.undoneAt === null) await untick(c.id, db);
+      } else if (row.op === "change" && task && row.before) {
+        const current = flatten(task);
+        const restore = Object.fromEntries(
+          Object.entries(row.before).filter(
+            ([k]) => JSON.stringify(current[k]) === JSON.stringify(row.after?.[k]),
+          ),
+        );
+        if (Object.keys(restore).length) await updateTask(task.id, restore, db);
+      }
+      const marked = { ...row, undoneAt: Date.now() };
+      await db.claudeLog.put(marked);
+      await queue(db, "claude", row.id, row, marked, marked.undoneAt);
+    }
+    return rows.length;
+  });
+}

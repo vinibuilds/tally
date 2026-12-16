@@ -1,6 +1,7 @@
 import type { FocusDb, OutboxRow } from "./db";
 import { SEED_TASKS } from "./seed";
 import {
+  type AnyRecord,
   beats,
   type Change,
   type Fields,
@@ -11,7 +12,15 @@ import {
   type SyncResponse,
   unflatten,
 } from "./sync-core";
-import { type Completion, DEFAULT_SETTINGS, type Picture, type Settings, type Task } from "./types";
+import {
+  type ClaudeLog,
+  type Completion,
+  type DayNote,
+  DEFAULT_SETTINGS,
+  type Picture,
+  type Settings,
+  type Task,
+} from "./types";
 
 export type SyncTransport = (request: SyncRequest) => Promise<SyncResponse>;
 
@@ -22,8 +31,14 @@ const cursorKey = (userId: string) => `syncCursor:${userId}`;
  * holding its starting value (the seed task's, or the default setting) is stamped with the starting
  * time, so another device's real edit to it always wins; fields changed here get this device's edit time.
  */
-function firstUpload(kind: Kind, record: Task | Completion | Settings | Picture): Change[] {
+function firstUpload(kind: Kind, record: AnyRecord): Change[] {
   const fields = flatten(record);
+  if (kind === "note" || kind === "claude") {
+    // Written once with a single moment; the server merges by id.
+    const r = record as DayNote | ClaudeLog;
+    const t = "updatedAt" in r ? r.updatedAt : Math.max(r.at, r.undoneAt ?? 0);
+    return [{ kind, id: r.id, fields, t }];
+  }
   if (kind === "completion") {
     const c = record as Completion;
     return [{ kind, id: c.id, fields, t: Math.max(c.doneAt, c.undoneAt ?? 0) }];
@@ -52,7 +67,7 @@ function firstUpload(kind: Kind, record: Task | Completion | Settings | Picture)
 export async function queueFirstUpload(db: FocusDb, userId: string): Promise<boolean> {
   return db.transaction(
     "rw",
-    [db.tasks, db.completions, db.settings, db.pictures, db.meta, db.outbox],
+    [db.tasks, db.completions, db.settings, db.pictures, db.notes, db.claudeLog, db.meta, db.outbox],
     async () => {
       if ((await db.meta.get("syncUser"))?.value === userId) return false;
       const rows: OutboxRow[] = [
@@ -60,6 +75,8 @@ export async function queueFirstUpload(db: FocusDb, userId: string): Promise<boo
         ...(await db.completions.toArray()).flatMap((r) => firstUpload("completion", r)),
         ...(await db.settings.toArray()).flatMap((r) => firstUpload("settings", r)),
         ...(await db.pictures.toArray()).flatMap((r) => firstUpload("picture", r)),
+        ...(await db.notes.toArray()).flatMap((r) => firstUpload("note", r)),
+        ...(await db.claudeLog.toArray()).flatMap((r) => firstUpload("claude", r)),
       ];
       await db.outbox.bulkAdd(rows);
       await db.meta.put({ key: "syncUser", value: userId });
@@ -90,6 +107,8 @@ async function apply(db: FocusDb, response: SyncResponse, pending: OutboxRow[]) 
     completion: db.completions,
     settings: db.settings,
     picture: db.pictures,
+    note: db.notes,
+    claude: db.claudeLog,
   } as const;
   for (const rec of response.records) {
     const table = tables[rec.kind] as FocusDb["tasks"];
@@ -131,7 +150,7 @@ export async function syncOnce(
     const response = await transport({ since, changes });
     await db.transaction(
       "rw",
-      [db.tasks, db.completions, db.settings, db.pictures, db.meta, db.outbox],
+      [db.tasks, db.completions, db.settings, db.pictures, db.notes, db.claudeLog, db.meta, db.outbox],
       async () => {
         await db.outbox.where("seq").belowOrEqual(lastSeq).delete();
         // Writes made while the request was in flight stay queued and are protected here.
@@ -173,6 +192,8 @@ export interface Export {
   settings: Settings[];
   /** Each picture's details; the image itself is `dataUrl` when this device holds a copy. */
   pictures: (Omit<Picture, "blob" | "uploaded" | "purged"> & { dataUrl: string | null })[];
+  notes: DayNote[];
+  claudeLog: ClaudeLog[];
 }
 
 /** Everything on this device, tombstoned tasks and unticked completions included, so nothing is hidden from the owner. */
@@ -190,6 +211,8 @@ export async function exportData(db: FocusDb, now = new Date()): Promise<Export>
         dataUrl: blob ? await blobToDataUrl(blob) : null,
       })),
     ),
+    notes: await db.notes.toArray(),
+    claudeLog: await db.claudeLog.toArray(),
   };
 }
 
