@@ -169,6 +169,12 @@ const en = {
     cell: (day: string, done: number, planned: number) => `${day}: ${done} of ${planned} done`,
     cellNone: (day: string) => `${day}: nothing planned`,
     cellUntracked: (day: string) => `${day}: not tracked`,
+    grid: "Tasks done",
+    gridTotal: (n: number) => `${n} in the last year`,
+    gridLabel: "Tasks done per day in the last year. Arrow keys move between days.",
+    gridDay: (day: string, n: number) => `${day}: ${n} ${n === 1 ? "task" : "tasks"} done`,
+    less: "Less",
+    more: "More",
   },
   add: {
     open: "Add a task",
@@ -399,6 +405,13 @@ const ptBR: Strings = {
     cell: (day: string, done: number, planned: number) => `${day}: ${done} de ${planned} feitos`,
     cellNone: (day: string) => `${day}: nada planejado`,
     cellUntracked: (day: string) => `${day}: sem registro`,
+    grid: "Tarefas feitas",
+    gridTotal: (n: number) => `${n} no último ano`,
+    gridLabel: "Tarefas feitas por dia no último ano. As setas movem entre os dias.",
+    gridDay: (day: string, n: number) =>
+      `${day}: ${n} ${n === 1 ? "tarefa feita" : "tarefas feitas"}`,
+    less: "Menos",
+    more: "Mais",
   },
   add: {
     open: "Adicionar tarefa",

@@ -47,6 +47,15 @@ back, add canonical links next to each decision and revise any the references co
     ring) next to the number, and a legend. Screen readers get a list of the same facts.
 15. **Week / Month / Year** switches the history bars (7 days, 4 weeks, 12 months) and the per-area
     split; habit rows always read the last 30 days.
+16. **Year grid counts, the calendar judges.** "Tasks done" is a GitHub-style grid: 53 weeks,
+    Monday first, one square per day shaded by how many tasks were ticked (one-offs included,
+    unticks and deleted tasks left out). It never shows a miss; the month calendar below keeps
+    the planned-versus-done view, so the two answer different questions. Shades are four steps of
+    the accent over grey, scaled to the busiest day but never coarser than one task per step;
+    untracked days are hollow, as in decision 13. The grid is one control: it scrolls sideways
+    and opens on this week, a tap (or hover with a mouse) picks the nearest square, arrow keys
+    move a week or a day, and a line under it reads the picked day ("Monday 14 Dec: 3 tasks
+    done"), since single squares are far below 44 px.
 
 ## Do this first: the order
 

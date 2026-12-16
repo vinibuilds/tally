@@ -38,3 +38,40 @@ test("ticking Gym on Today clears the at-risk note", async ({ page }) => {
   await expect(row.getByText("3 in a row")).toBeVisible();
   await expect(row.getByText(/At risk/)).toHaveCount(0);
 });
+
+// Intent: the captain asked for GitHub's contribution squares for done tasks. On the seed the grid
+// totals 5 ticks, opens on today, and a tap or an arrow key reads out that day's count.
+test("year grid reads out done tasks per day", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T12:40:00") });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Progress" }).click();
+  const grid = page.getByRole("region", { name: "Tasks done" });
+
+  await expect(grid.getByText("5 in the last year")).toBeVisible();
+  await expect(grid.getByText("Wednesday 16 Dec: 0 tasks done")).toBeVisible();
+  // Taps land on the grid, which picks the square under them; a hollow square has no fill to hit.
+  const tap = async (day: string) => {
+    const square = grid.locator(`[data-day="${day}"]`);
+    await square.scrollIntoViewIfNeeded();
+    const box = await square.boundingBox();
+    if (!box) throw new Error(`no square for ${day}`);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  await tap("2026-12-14");
+  await expect(grid.getByText("Monday 14 Dec: 3 tasks done")).toBeVisible();
+  await tap("2026-12-12");
+  await expect(grid.getByText("Saturday 12 Dec: not tracked")).toBeVisible();
+  await grid.getByRole("group", { name: /Tasks done per day/ }).press("ArrowDown");
+  await expect(grid.getByText("Sunday 13 Dec: 2 tasks done")).toBeVisible();
+});
+
+// Intent: a tick on Today shows up in the year grid: today's square counts it and the total grows.
+test("ticking Gym on Today adds to the year grid", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T12:40:00") });
+  await page.goto("/");
+  await page.getByRole("button", { name: 'Mark "Gym" as done' }).last().click();
+  await page.getByRole("button", { name: "Progress" }).click();
+  const grid = page.getByRole("region", { name: "Tasks done" });
+  await expect(grid.getByText("6 in the last year")).toBeVisible();
+  await expect(grid.getByText("Wednesday 16 Dec: 1 task done")).toBeVisible();
+});

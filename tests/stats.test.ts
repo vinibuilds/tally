@@ -8,8 +8,9 @@ import {
   habitsOf,
   monthGrid,
   tallyDays,
+  yearGrid,
 } from "../src/lib/stats";
-import type { Completion } from "../src/lib/types";
+import type { Completion, Task } from "../src/lib/types";
 
 const seedCtx = (today: string, extra: Completion[] = []): Ctx => ({
   tasks: SEED_TASKS,
@@ -118,5 +119,65 @@ describe("year buckets", () => {
     expect(b[0]?.from).toBe("2026-01-01");
     expect(b.slice(0, 11).every((x) => x.state === "untracked")).toBe(true);
     expect(b[11]).toMatchObject({ state: "tracked", done: 5, resolved: 7, isCurrent: true });
+  });
+});
+
+// Intent: the captain asked for GitHub's contribution squares, but for done tasks - one square per
+// day over the past year, shaded by how many tasks were done that day.
+describe("year grid of done tasks", () => {
+  const cell = (ctx: Ctx, day: string) =>
+    yearGrid(ctx)
+      .weeks.flat()
+      .find((d) => d?.day === day);
+
+  it("on 16 Dec 2026 covers 53 Monday-first weeks, ending with this week cut at today", () => {
+    const g = yearGrid(seedCtx("2026-12-16"));
+    expect(g.weeks).toHaveLength(53);
+    expect(g.weeks[0]?.[0]?.day).toBe("2025-12-15");
+    expect(g.weeks[52]?.map((d) => d?.day ?? null)).toEqual([
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("counts the seed's ticks per day and shades busier days darker", () => {
+    const ctx = seedCtx("2026-12-16");
+    const read = (day: string) => {
+      const d = cell(ctx, day);
+      return [d?.done, d?.level, d?.tracked];
+    };
+    expect(read("2026-12-12")).toEqual([0, 0, false]);
+    expect(read("2026-12-13")).toEqual([2, 2, true]);
+    expect(read("2026-12-14")).toEqual([3, 3, true]);
+    expect(read("2026-12-15")).toEqual([0, 0, true]);
+    expect(yearGrid(ctx).total).toBe(5);
+  });
+
+  it("counts one-off tasks too, and skips unticked ticks and deleted tasks", () => {
+    const dentist: Task = {
+      ...(SEED_TASKS[0] as Task),
+      id: "call-dentist",
+      title: "Call the dentist",
+      category: "other",
+      weekdays: null,
+      day: "2026-12-16",
+      minutes: 15,
+    };
+    const untickedGym: Completion = { ...tick("seed-gym", "2026-12-16"), undoneAt: 1 };
+    const ctx: Ctx = {
+      ...seedCtx("2026-12-16", [tick("call-dentist", "2026-12-16"), untickedGym]),
+      tasks: [
+        ...SEED_TASKS.map((t) => (t.id === "seed-instagram" ? { ...t, deletedAt: 1 } : t)),
+        dentist,
+      ],
+    };
+    expect(cell(ctx, "2026-12-16")?.done).toBe(1);
+    expect(cell(ctx, "2026-12-14")?.done).toBe(2);
+    expect(yearGrid(ctx).total).toBe(4);
   });
 });

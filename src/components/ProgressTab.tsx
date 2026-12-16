@@ -12,6 +12,7 @@ import {
   monthStart,
   type Range,
   tallyDays,
+  yearGrid,
 } from "../lib/stats";
 import { localeOf } from "../lib/strings";
 import type { Completion, Settings, Task } from "../lib/types";
@@ -26,6 +27,7 @@ import {
   shiftMonth,
 } from "./progress/Charts";
 import { fmt } from "./progress/format";
+import { YearGrid } from "./progress/YearGrid";
 import { Ring } from "./ui";
 
 const RANGES: Range[] = ["week", "month", "year"];
@@ -78,6 +80,7 @@ export function ProgressTab({
   const running = habits.filter((h) => h.streak > 0).length;
   const buckets = bucketsFor(range, ctx);
   const split = areaSplit(range, ctx);
+  const grid = yearGrid(ctx);
   const weekdays = Array.from({ length: 7 }, (_, i) =>
     fmt(addDays("2026-12-14", i), locale, { weekday: "narrow" }),
   );
@@ -178,6 +181,14 @@ export function ProgressTab({
 
       <Section id="areas-h" title={t.progress.areas}>
         <AreaSplit split={split} />
+      </Section>
+
+      <Section
+        id="grid-h"
+        title={t.progress.grid}
+        aside={<span className="text-sm text-muted">{t.progress.gridTotal(grid.total)}</span>}
+      >
+        <YearGrid grid={grid} locale={locale} today={today} />
       </Section>
 
       <Section

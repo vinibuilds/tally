@@ -219,4 +219,62 @@ export function monthGrid(monthFirst: string, ctx: Ctx): (CalendarCell | null)[]
   return cells;
 }
 
+export type Level = 0 | 1 | 2 | 3 | 4;
+
+export interface GridDay {
+  day: string;
+  /** Distinct tasks ticked for that day, one-offs included. */
+  done: number;
+  level: Level;
+  tracked: boolean;
+}
+
+export interface YearGrid {
+  /** 53 columns of Monday-to-Sunday days, the last one the current week; days after today are null. */
+  weeks: (GridDay | null)[][];
+  total: number;
+}
+
+/**
+ * Done tasks per day for the last year, GitHub-style. It counts what got done, not what was
+ * planned, so it never shows a miss: the month calendar keeps the planned-versus-done view.
+ */
+export function yearGrid(ctx: Ctx): YearGrid {
+  const live = new Set(ctx.tasks.filter((t) => t.deletedAt === null).map((t) => t.id));
+  const lead = (weekdayOf(ctx.today) + 6) % 7;
+  const from = addDays(ctx.today, -(52 * 7 + lead));
+  const ticked = new Map<string, Set<string>>();
+  for (const c of ctx.completions) {
+    if (c.undoneAt !== null || !live.has(c.taskId) || c.day < from || c.day > ctx.today) continue;
+    const set = ticked.get(c.day) ?? new Set<string>();
+    set.add(c.taskId);
+    ticked.set(c.day, set);
+  }
+  let total = 0;
+  let max = 0;
+  for (const set of ticked.values()) {
+    total += set.size;
+    max = Math.max(max, set.size);
+  }
+  // A floor of 4 keeps 1, 2, 3 and 4 tasks on separate shades while counts are small.
+  const scale = Math.max(4, max);
+  const first = firstTracked(ctx);
+  const weeks: (GridDay | null)[][] = [];
+  for (let w = 0; w < 53; w++) {
+    const week: (GridDay | null)[] = [];
+    for (let d = 0; d < 7; d++) {
+      const day = addDays(from, w * 7 + d);
+      if (day > ctx.today) {
+        week.push(null);
+        continue;
+      }
+      const done = ticked.get(day)?.size ?? 0;
+      const level = (done === 0 ? 0 : Math.ceil((done * 4) / scale)) as Level;
+      week.push({ day, done, level, tracked: first !== null && day >= first });
+    }
+    weeks.push(week);
+  }
+  return { weeks, total };
+}
+
 export { monthStart };
