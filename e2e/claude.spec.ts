@@ -54,11 +54,13 @@ test("Claude's changes show as one line with Undo, a via mark and a note the per
   const call = await asClaude(who);
   await call("add_task", { title: "Book dentist" });
   await call("complete_task", { id: "seed-gym" });
+  await call("update_task", { id: "seed-instagram", title: "Post a Reel" });
   await call("write_day_note", { text: "Calls until noon. Keep lunch free." });
   await page.reload();
 
   const line = page.locator("[data-claude-line]");
-  await expect(line).toContainText("Claude added 1, ticked 1");
+  await expect(line).toContainText("Claude added 1, ticked 1, changed 1");
+  await expect(page.getByText("Post a Reel").first()).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: "Book dentist" });
   await expect(row.locator("[data-via-claude]")).toHaveText("via Claude");
   const note = page.locator("[data-day-note]");
@@ -69,6 +71,8 @@ test("Claude's changes show as one line with Undo, a via mark and a note the per
   await line.getByRole("button", { name: "Undo" }).click();
   await expect(line).toHaveCount(0);
   await expect(page.getByText("Book dentist")).toHaveCount(0);
+  await expect(page.getByText("Post a Reel")).toHaveCount(0);
+  await expect(page.getByText("Post on Instagram").first()).toBeVisible();
   await expect(page.getByRole("button", { name: 'Mark "Gym" as done' }).first()).toBeVisible();
   await expect(page.locator("[data-sync]")).toHaveText("Synced");
 
@@ -79,7 +83,8 @@ test("Claude's changes show as one line with Undo, a via mark and a note the per
     .filter({ hasText: "Claude's changes are undone" })
     .getByRole("button", { name: "Undo" })
     .click();
-  await expect(line).toContainText("Claude added 1, ticked 1");
+  await expect(line).toContainText("Claude added 1, ticked 1, changed 1");
+  await expect(page.getByText("Post a Reel").first()).toBeVisible();
   await expect(page.getByText("Book dentist")).toBeVisible();
   await expect(page.getByRole("button", { name: 'Mark "Gym" as not done' })).toBeVisible();
   await line.getByRole("button", { name: "Undo" }).click();
