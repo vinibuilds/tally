@@ -3,7 +3,7 @@ import { addDays, dayLabel, minutesOfDay } from "../lib/day";
 import { rank } from "../lib/rank";
 import { reasonLine } from "../lib/reason";
 import { activeCompletion, isDueOn, isMissed } from "../lib/recurrence";
-import { clearNote, reTick, tick, undoClaude, untick, updateTask } from "../lib/repo";
+import { clearNote, redoClaude, reTick, tick, undoClaude, untick, updateTask } from "../lib/repo";
 import { type Ctx, yearGrid } from "../lib/stats";
 import { stepCount, toggleStep } from "../lib/steps";
 import { localeOf } from "../lib/strings";
@@ -88,6 +88,11 @@ export function TodayTab({
   const count = (op: ClaudeLog["op"]) => mine.filter((r) => r.op === op).length;
   const note = notes.find((n) => n.id === viewDay && n.text !== "");
 
+  async function undoClaudeToday() {
+    const ids = await undoClaude(today);
+    if (ids.length) toast(t.claude.undone, () => redoClaude(ids));
+  }
+
   const loc = localeOf(settings.language);
   const ctx: Ctx = { tasks, completions, today, dayStart: settings.dayStart };
   const grid = yearGrid(ctx);
@@ -133,7 +138,7 @@ export function TodayTab({
           <span>{t.claude.line(count("add"), count("tick"), count("change"))}</span>
           <button
             type="button"
-            onClick={() => undoClaude(today)}
+            onClick={undoClaudeToday}
             className="min-h-11 font-mono text-xs font-semibold underline"
           >
             {t.claude.undo}

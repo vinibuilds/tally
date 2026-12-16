@@ -72,6 +72,18 @@ test("Claude's changes show as one line with Undo, a via mark and a note the per
   await expect(page.getByRole("button", { name: 'Mark "Gym" as done' }).first()).toBeVisible();
   await expect(page.locator("[data-sync]")).toHaveText("Synced");
 
+  // The toast takes Undo back: the line, the task and the tick return.
+  await page
+    .getByText("Claude's changes are undone")
+    .locator("..")
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(line).toContainText("Claude added 1, ticked 1");
+  await expect(page.getByText("Book dentist")).toBeVisible();
+  await expect(page.getByRole("button", { name: 'Mark "Gym" as not done' })).toBeVisible();
+  await line.getByRole("button", { name: "Undo" }).click();
+  await expect(line).toHaveCount(0);
+
   await note.getByRole("button", { name: "Clear note" }).click();
   await expect(note).toHaveCount(0);
   await page.reload();

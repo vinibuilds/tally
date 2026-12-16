@@ -308,6 +308,7 @@ const en = {
         .filter(Boolean)
         .join(", ")}`,
     undo: "Undo",
+    undone: "Claude's changes are undone",
     via: "via Claude",
     noteBy: (time: string) => `Claude · ${time}`,
     noteClear: "Clear note",
@@ -643,6 +644,7 @@ const ptBR: Strings = {
         .filter(Boolean)
         .join(", ")}`,
     undo: "Desfazer",
+    undone: "As mudanças do Claude foram desfeitas",
     via: "via Claude",
     noteBy: (time: string) => `Claude · ${time}`,
     noteClear: "Limpar nota",

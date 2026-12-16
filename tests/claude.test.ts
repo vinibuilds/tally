@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDb } from "../src/lib/db";
-import { clearNote, undoClaude, updateTask } from "../src/lib/repo";
+import { clearNote, redoClaude, undoClaude, updateTask } from "../src/lib/repo";
 import { ensureSeed } from "../src/lib/seed";
 import { type SyncTransport, syncOnce } from "../src/lib/sync";
 import { applySync, handleSyncRequest } from "../src/server/handler";
@@ -113,7 +113,8 @@ describe("undoing a batch of Claude's changes", () => {
       expect((await phone.db.claudeLog.toArray()).filter((r) => r.op !== "use")).toHaveLength(4);
 
       appLater();
-      expect(await undoClaude(DAY, phone.db)).toBe(4);
+      const reversed = await undoClaude(DAY, phone.db);
+      expect(reversed).toHaveLength(4);
       expect((await phone.db.tasks.get("seed-gym"))?.title).toBe("Gym");
       expect((await phone.db.completions.get(ticked?.id ?? ""))?.undoneAt).not.toBeNull();
       for (const t of added) expect((await phone.db.tasks.get(t.id))?.deletedAt).not.toBeNull();
@@ -131,7 +132,7 @@ describe("undoing a batch of Claude's changes", () => {
       ).toEqual([]);
 
       // A second press finds nothing left to reverse.
-      expect(await undoClaude(DAY, phone.db)).toBe(0);
+      expect(await undoClaude(DAY, phone.db)).toEqual([]);
     } finally {
       await claude.close();
     }
@@ -171,6 +172,53 @@ describe("undoing a batch of Claude's changes", () => {
       const task = await phone.db.tasks.get(later.id);
       expect(task?.day).toBe("2026-12-20");
       expect(task?.deletedAt).not.toBeNull();
+    } finally {
+      await claude.close();
+    }
+  });
+});
+
+describe("taking back an Undo", () => {
+  // Intent (captain, FOCU-23 review): Undo on Claude's line can itself be undone from a toast.
+  it("puts back added tasks, ticks and changes, keeps a later edit, and syncs", async () => {
+    const { user, phone, claude } = await ownerWithSeed("redo@example.com");
+    try {
+      await call(claude, "add_task", { title: "Book dentist" });
+      await call(claude, "complete_task", { id: "seed-gym" });
+      await call(claude, "update_task", {
+        id: "seed-instagram",
+        title: "Insta (Claude)",
+        importance: "high",
+      });
+      await phone.sync();
+      appLater();
+      const ids = await undoClaude(DAY, phone.db);
+      expect(ids).toHaveLength(3);
+      // The person edits the title between the Undo and taking it back.
+      appLater();
+      await updateTask("seed-instagram", { title: "Insta (mine)" }, phone.db);
+      appLater();
+      await redoClaude(ids, phone.db);
+      await phone.sync();
+
+      const laptop = device(user);
+      await laptop.sync();
+      for (const db of [phone.db, laptop.db]) {
+        const added = (await db.tasks.toArray()).find((t) => t.title === "Book dentist");
+        expect(added?.deletedAt).toBeNull();
+        const gym = (await db.completions.toArray()).find(
+          (c) => c.taskId === "seed-gym" && c.day === DAY,
+        );
+        expect(gym?.undoneAt).toBeNull();
+        const insta = await db.tasks.get("seed-instagram");
+        expect(insta).toMatchObject({ title: "Insta (mine)", importance: 3 });
+        expect(
+          (await db.claudeLog.toArray()).filter((r) => r.op !== "use" && r.undoneAt !== null),
+        ).toEqual([]);
+      }
+      // Taking it back twice changes nothing more.
+      await redoClaude(ids, phone.db);
+      expect(await undoClaude(DAY, phone.db)).toHaveLength(3);
     } finally {
       await claude.close();
     }
@@ -246,7 +294,7 @@ describe("another account", () => {
       const theirs = device(second);
       await theirs.sync();
       expect((await theirs.db.claudeLog.toArray()).filter((r) => r.op !== "use")).toEqual([]);
-      expect(await undoClaude(DAY, theirs.db)).toBe(0);
+      expect(await undoClaude(DAY, theirs.db)).toEqual([]);
 
       // Forging the first person's log and task ids only creates rows under the stranger's own account.
       await applySync(
@@ -275,7 +323,7 @@ describe("another account", () => {
       await first.phone.sync();
       expect((await first.phone.db.tasks.get(taskId))?.deletedAt).toBeNull();
       expect((await first.phone.db.claudeLog.get(log?.id ?? ""))?.undoneAt).toBeNull();
-      expect(await undoClaude(DAY, first.phone.db)).toBe(1);
+      expect(await undoClaude(DAY, first.phone.db)).toHaveLength(1);
     } finally {
       await first.claude.close();
       await stranger.close();
