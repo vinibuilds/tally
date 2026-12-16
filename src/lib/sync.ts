@@ -11,7 +11,7 @@ import {
   type SyncResponse,
   unflatten,
 } from "./sync-core";
-import { type Completion, DEFAULT_SETTINGS, type Settings, type Task } from "./types";
+import { type Completion, DEFAULT_SETTINGS, type Picture, type Settings, type Task } from "./types";
 
 export type SyncTransport = (request: SyncRequest) => Promise<SyncResponse>;
 
@@ -22,11 +22,15 @@ const cursorKey = (userId: string) => `syncCursor:${userId}`;
  * holding its starting value (the seed task's, or the default setting) is stamped with the starting
  * time, so another device's real edit to it always wins; fields changed here get this device's edit time.
  */
-function firstUpload(kind: Kind, record: Task | Completion | Settings): Change[] {
+function firstUpload(kind: Kind, record: Task | Completion | Settings | Picture): Change[] {
   const fields = flatten(record);
   if (kind === "completion") {
     const c = record as Completion;
     return [{ kind, id: c.id, fields, t: Math.max(c.doneAt, c.undoneAt ?? 0) }];
+  }
+  if (kind === "picture") {
+    const p = record as Picture;
+    return [{ kind, id: p.id, fields, t: Math.max(p.createdAt, p.removedAt ?? 0) }];
   }
   const start = kind === "task" ? SEED_TASKS.find((t) => t.id === record.id) : DEFAULT_SETTINGS;
   const baseline = start ? flatten(start) : {};
@@ -48,17 +52,14 @@ function firstUpload(kind: Kind, record: Task | Completion | Settings): Change[]
 export async function queueFirstUpload(db: FocusDb, userId: string): Promise<boolean> {
   return db.transaction(
     "rw",
-    db.tasks,
-    db.completions,
-    db.settings,
-    db.meta,
-    db.outbox,
+    [db.tasks, db.completions, db.settings, db.pictures, db.meta, db.outbox],
     async () => {
       if ((await db.meta.get("syncUser"))?.value === userId) return false;
       const rows: OutboxRow[] = [
         ...(await db.tasks.toArray()).flatMap((r) => firstUpload("task", r)),
         ...(await db.completions.toArray()).flatMap((r) => firstUpload("completion", r)),
         ...(await db.settings.toArray()).flatMap((r) => firstUpload("settings", r)),
+        ...(await db.pictures.toArray()).flatMap((r) => firstUpload("picture", r)),
       ];
       await db.outbox.bulkAdd(rows);
       await db.meta.put({ key: "syncUser", value: userId });
@@ -84,7 +85,12 @@ function pendingBeats(
 }
 
 async function apply(db: FocusDb, response: SyncResponse, pending: OutboxRow[]) {
-  const tables = { task: db.tasks, completion: db.completions, settings: db.settings } as const;
+  const tables = {
+    task: db.tasks,
+    completion: db.completions,
+    settings: db.settings,
+    picture: db.pictures,
+  } as const;
   for (const rec of response.records) {
     const table = tables[rec.kind] as FocusDb["tasks"];
     const local = await table.get(rec.id);
@@ -93,7 +99,13 @@ async function apply(db: FocusDb, response: SyncResponse, pending: OutboxRow[]) 
       const t = rec.clock[field] ?? 0;
       if (!pendingBeats(pending, rec.kind, rec.id, field, t, value)) fields[field] = value;
     }
-    await table.put(unflatten(rec.kind, fields, rec.id) as Task);
+    const merged = unflatten(rec.kind, fields, rec.id) as Task;
+    // A picture arriving from another device has no copy here yet; one already here keeps its blob.
+    await table.put(
+      rec.kind === "picture"
+        ? ({ blob: null, uploaded: false, purged: false, ...local, ...merged } as unknown as Task)
+        : merged,
+    );
   }
 }
 
@@ -119,11 +131,7 @@ export async function syncOnce(
     const response = await transport({ since, changes });
     await db.transaction(
       "rw",
-      db.tasks,
-      db.completions,
-      db.settings,
-      db.meta,
-      db.outbox,
+      [db.tasks, db.completions, db.settings, db.pictures, db.meta, db.outbox],
       async () => {
         await db.outbox.where("seq").belowOrEqual(lastSeq).delete();
         // Writes made while the request was in flight stay queued and are protected here.
@@ -163,6 +171,8 @@ export interface Export {
   tasks: Task[];
   completions: Completion[];
   settings: Settings[];
+  /** Each picture's details; the image itself is `dataUrl` when this device holds a copy. */
+  pictures: (Omit<Picture, "blob" | "uploaded" | "purged"> & { dataUrl: string | null })[];
 }
 
 /** Everything on this device, tombstoned tasks and unticked completions included, so nothing is hidden from the owner. */
@@ -174,5 +184,20 @@ export async function exportData(db: FocusDb, now = new Date()): Promise<Export>
     tasks: await db.tasks.toArray(),
     completions: await db.completions.toArray(),
     settings: await db.settings.toArray(),
+    pictures: await Promise.all(
+      (await db.pictures.toArray()).map(async ({ blob, uploaded: _u, purged: _p, ...rest }) => ({
+        ...rest,
+        dataUrl: blob ? await blobToDataUrl(blob) : null,
+      })),
+    ),
   };
+}
+
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  // Chunks keep String.fromCharCode under the argument limit for a picture of a few hundred KB.
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${blob.type};base64,${btoa(binary)}`;
 }

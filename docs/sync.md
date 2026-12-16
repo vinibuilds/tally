@@ -23,6 +23,23 @@ The status line reads **Synced** when nothing waits, and **Saved on this phone, 
 offline or while changes are queued. A failed attempt says so in plain words with **Try again**.
 **Export my data** (Settings) downloads everything on the device as JSON, signed in or not.
 
+## Pictures
+
+A task can hold pictures. The device shrinks each to 1600 px on the long side as WebP, keeps the Blob in the
+`pictures` IndexedDB table, and queues a small `picture` record (task, bytes, `removedAt`) that syncs like a completion:
+a set, with removal as a tombstone. Signed in, the image goes to the private Supabase Storage bucket `pictures` at
+`<user id>/<picture id>.webp` after its record has synced; other devices download it when the task page opens and keep a
+copy (an offline device shows "Picture on another device" until then). A removed picture's object is deleted a minute
+after removal, so the Undo toast can still bring it back.
+
+`supabase/migrations/0002_pictures.sql` creates the bucket (private, 5 MB an object) and the `storage.objects` policies:
+select, insert and delete only where the first folder is `auth.uid()`, and an insert is refused past 25 MB in the
+folder. The app also checks both limits before storing a picture and says so in plain words. The bucket's policies are
+the only thing between one account and another's pictures; there is no update policy.
+
+**Export my data** includes each task's notes and its pictures (as data URLs; a picture this device has no copy of is
+listed without one).
+
 ## Security
 
 - `supabase/migrations/0001_focus_sync.sql` turns on row-level security: a user sees and writes only rows

@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+const PORT = process.env.E2E_PORT ?? "4173";
+
 // Intent (FOCU-2 mcp): Supabase's OAuth server sends the owner to /oauth/consent to approve Claude.
 // Supabase's own endpoints are stood in by routes; the page, its session handling and its redirects are real.
 const AUTH = "http://localhost:54321/auth/v1/oauth/authorizations/abc123";
@@ -47,7 +49,7 @@ test("asks before connecting Claude, and sends the owner back with the answer", 
   await page.route(AUTH, (route) => route.fulfill({ json: DETAILS }));
   await page.route(`${AUTH}/consent`, (route) => {
     decisions.push(route.request().postDataJSON());
-    return route.fulfill({ json: { redirect_url: "http://localhost:4173/back?code=granted" } });
+    return route.fulfill({ json: { redirect_url: `http://localhost:${PORT}/back?code=granted` } });
   });
   await page.route("**/back?**", (route) =>
     route.fulfill({ contentType: "text/html", body: "<p>back in the app</p>" }),
@@ -58,7 +60,7 @@ test("asks before connecting Claude, and sends the owner back with the answer", 
   await expect(page.getByText("openid email")).toBeVisible();
   await expect(page.getByText("you are sent to claude.ai.")).toBeVisible();
   await page.getByRole("button", { name: "Allow", exact: true }).click();
-  await expect(page).toHaveURL("http://localhost:4173/back?code=granted");
+  await expect(page).toHaveURL(`http://localhost:${PORT}/back?code=granted`);
   expect(decisions).toEqual([{ action: "approve" }]);
 });
 
@@ -69,7 +71,7 @@ test("refusing sends a deny and nothing is approved", async ({ page }, testInfo)
   await page.route(`${AUTH}/consent`, (route) => {
     decisions.push(route.request().postDataJSON());
     return route.fulfill({
-      json: { redirect_url: "http://localhost:4173/back?error=access_denied" },
+      json: { redirect_url: `http://localhost:${PORT}/back?error=access_denied` },
     });
   });
   await page.route("**/back?**", (route) =>
@@ -77,7 +79,7 @@ test("refusing sends a deny and nothing is approved", async ({ page }, testInfo)
   );
   await page.goto("/oauth/consent?authorization_id=abc123");
   await page.getByRole("button", { name: "Don't allow" }).click();
-  await expect(page).toHaveURL("http://localhost:4173/back?error=access_denied");
+  await expect(page).toHaveURL(`http://localhost:${PORT}/back?error=access_denied`);
   expect(decisions).toEqual([{ action: "deny" }]);
 });
 

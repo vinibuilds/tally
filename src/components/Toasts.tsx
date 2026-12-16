@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </Toast.Action>
           </Toast.Root>
         ))}
-        <Toast.Viewport className="fixed inset-x-0 bottom-20 z-50 lg:bottom-4 mx-auto flex w-full max-w-xl flex-col gap-2 p-4 outline-none" />
+        <Toast.Viewport className="pointer-events-auto fixed inset-x-0 bottom-20 z-[60] lg:bottom-4 mx-auto flex w-full max-w-xl flex-col gap-2 p-4 outline-none" />
       </Toast.Provider>
     </Ctx.Provider>
   );

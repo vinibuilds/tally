@@ -1,15 +1,28 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { type FormEvent, useState } from "react";
-import { addTask, overrideDay, removeTask, restoreTask, updateTask } from "../lib/repo";
+import { type FormEvent, useRef, useState } from "react";
+import { db } from "../lib/db";
+import { keepStorage, resizePicture } from "../lib/pictures";
+import {
+  addPicture,
+  addTask,
+  overrideDay,
+  removePicture,
+  removeTask,
+  restorePicture,
+  restoreTask,
+  updateTask,
+} from "../lib/repo";
 import {
   ALL_WEEKDAYS,
   AREAS,
   CATEGORIES,
   type CategoryId,
   type Importance,
+  type Picture,
   type Settings,
   type Task,
 } from "../lib/types";
+import { livePictures, usePictureUrl } from "../lib/usePictureUrl";
 import { useStrings } from "../strings-context";
 import { useToast } from "./Toasts";
 import { Chip } from "./ui";
@@ -32,6 +45,7 @@ export function TaskSheet({
   dayText,
   settings,
   tasks,
+  pictures,
 }: {
   state: SheetState;
   onClose: () => void;
@@ -39,6 +53,7 @@ export function TaskSheet({
   dayText: string;
   settings: Settings;
   tasks: Task[];
+  pictures: Picture[];
 }) {
   return (
     <Dialog.Root open={state !== null} onOpenChange={(o) => !o && onClose()}>
@@ -53,6 +68,7 @@ export function TaskSheet({
             dayText={dayText}
             settings={settings}
             tasks={tasks}
+            pictures={pictures}
           />
         )}
       </Dialog.Portal>
@@ -67,6 +83,7 @@ function TaskForm({
   dayText,
   settings,
   tasks,
+  pictures,
 }: {
   state: NonNullable<SheetState>;
   onClose: () => void;
@@ -74,6 +91,7 @@ function TaskForm({
   dayText: string;
   settings: Settings;
   tasks: Task[];
+  pictures: Picture[];
 }) {
   const t = useStrings();
   const toast = useToast();
@@ -90,6 +108,34 @@ function TaskForm({
   const [deadline, setDeadline] = useState(editing?.deadline ?? "");
   const [cue, setCue] = useState(editing?.cue ?? "");
   const [notes, setNotes] = useState(editing?.notes ?? "");
+
+  const [pictureError, setPictureError] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const mine = editing ? livePictures(pictures, editing.id) : [];
+
+  async function pick(files: FileList | null) {
+    if (!editing || !files) return;
+    setPictureError(null);
+    for (const file of files) {
+      try {
+        const small = await resizePicture(file);
+        await keepStorage(db);
+        const result = await addPicture(editing.id, small);
+        if ("refused" in result) {
+          setPictureError(result.refused === "cap" ? t.page.cap : t.page.tooBig);
+          break;
+        }
+      } catch {
+        setPictureError(t.page.unreadable);
+      }
+    }
+    if (picker.current) picker.current.value = "";
+  }
+
+  async function dropPicture(id: string) {
+    await removePicture(id);
+    toast(t.page.pictureRemoved, () => restorePicture(id));
+  }
 
   const justToday = recurring && scope === "today";
   const recents = [
@@ -115,6 +161,8 @@ function TaskForm({
     if (!name) return;
     if (editing && justToday) {
       await overrideDay(editing, day, { time: time || null, importance });
+      // Notes and pictures belong to the task, not to a day, so they save either way.
+      if (notes !== editing.notes) await updateTask(editing.id, { notes });
     } else if (editing) {
       await updateTask(editing.id, {
         title: name,
@@ -349,18 +397,63 @@ function TaskForm({
                 placeholder={t.add.cuePlaceholder}
               />
             </div>
+          </>
+        )}
+
+        {editing && (
+          <>
             <div>
               <label className={label} htmlFor="task-notes">
                 {t.add.notes}
               </label>
               <textarea
                 id="task-notes"
-                rows={3}
-                className={`${field} py-2`}
+                rows={6}
+                maxLength={4000}
+                aria-describedby="task-notes-hint"
+                className={`${field} py-2 font-mono text-sm`}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
+              <p id="task-notes-hint" className="mt-1 text-xs text-muted">
+                {t.page.markdownHint}
+              </p>
             </div>
+            <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+              <legend className={label}>{t.page.pictures}</legend>
+              {mine.length > 0 && (
+                <ul className="grid grid-cols-3 gap-2">
+                  {mine.map((p) => (
+                    <li key={p.id}>
+                      <EditThumb picture={p} onRemove={() => dropPicture(p.id)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <input
+                ref={picker}
+                id="task-picture"
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                tabIndex={-1}
+                aria-label={t.page.addPicture}
+                onChange={(e) => pick(e.target.files)}
+              />
+              <button
+                type="button"
+                onClick={() => picker.current?.click()}
+                className="min-h-11 self-start rounded-md border-[1.5px] border-line bg-surface px-4 font-mono text-xs font-medium"
+              >
+                {t.page.addPicture}
+              </button>
+              {pictureError && (
+                <p role="alert" className="text-sm text-muted">
+                  {pictureError}
+                </p>
+              )}
+            </fieldset>
           </>
         )}
 
@@ -383,5 +476,29 @@ function TaskForm({
         </div>
       </form>
     </Dialog.Content>
+  );
+}
+
+function EditThumb({ picture, onRemove }: { picture: Picture; onRemove: () => void }) {
+  const t = useStrings();
+  const url = usePictureUrl(picture.blob);
+  return (
+    <div className="relative aspect-square overflow-hidden rounded-md border-[1.5px] border-line">
+      {url ? (
+        <img src={url} alt="" className="size-full object-cover" />
+      ) : (
+        <p className="grid size-full place-items-center p-2 text-center text-xs text-muted">
+          {t.page.otherDevice}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={t.page.removePicture}
+        className="absolute top-1 right-1 grid min-h-11 min-w-11 place-items-center rounded-md bg-fg text-bg"
+      >
+        ✕
+      </button>
+    </div>
   );
 }

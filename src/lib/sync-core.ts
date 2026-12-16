@@ -1,9 +1,9 @@
-import type { Completion, Settings, Task } from "./types";
+import type { Completion, Picture, Settings, Task } from "./types";
 
 /** Most changes one request carries; larger outboxes go out over several rounds. */
 export const MAX_CHANGES = 500;
 
-export type Kind = "task" | "completion" | "settings";
+export type Kind = "task" | "completion" | "settings" | "picture";
 /** A record flattened to one level so every field can carry its own timestamp. */
 export type Fields = Record<string, unknown>;
 
@@ -36,10 +36,13 @@ export interface SyncResponse {
 /** Maps that keep a per-day or per-category entry as its own field, so two devices touching different days never collide. */
 const NESTED: Record<string, string> = { overrides: "overrides", categoryAreas: "categoryAreas" };
 
-export function flatten(record: Task | Completion | Settings): Fields {
+/** Fields that describe this device's copy of a record, never another device's. */
+const LOCAL_ONLY = new Set(["blob", "uploaded", "purged"]);
+
+export function flatten(record: Task | Completion | Settings | Picture): Fields {
   const out: Fields = {};
   for (const [key, value] of Object.entries(record)) {
-    if (key === "id") continue;
+    if (key === "id" || LOCAL_ONLY.has(key)) continue;
     if (key in NESTED && value && typeof value === "object") {
       for (const [inner, v] of Object.entries(value)) out[`${key}:${inner}`] = v;
     } else out[key] = value;
@@ -52,6 +55,7 @@ const EMPTY_MAPS: Record<Kind, string[]> = {
   task: ["overrides"],
   completion: [],
   settings: ["categoryAreas"],
+  picture: [],
 };
 
 export function unflatten<T>(kind: Kind, fields: Fields, id: string): T {

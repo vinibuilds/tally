@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { Change } from "./sync-core";
-import type { Completion, Settings, Task } from "./types";
+import type { Completion, Picture, Settings, Task } from "./types";
 
 export interface Meta {
   key: string;
@@ -14,6 +14,7 @@ export type FocusDb = Dexie & {
   tasks: EntityTable<Task, "id">;
   completions: EntityTable<Completion, "id">;
   settings: EntityTable<Settings, "id">;
+  pictures: EntityTable<Picture, "id">;
   meta: EntityTable<Meta, "key">;
   outbox: EntityTable<OutboxRow, "seq">;
 };
@@ -27,6 +28,7 @@ export function createDb(name = "focus"): FocusDb {
     meta: "key",
   });
   db.version(2).stores({ outbox: "++seq" });
+  db.version(3).stores({ pictures: "id, taskId" });
   return db;
 }
 

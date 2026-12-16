@@ -33,6 +33,7 @@ export function App() {
   const sync = useSync();
   const tasks = useLiveQuery(() => db.tasks.toArray(), [], []);
   const completions = useLiveQuery(() => db.completions.toArray(), [], []);
+  const pictures = useLiveQuery(() => db.pictures.toArray(), [], []);
   const stored = useLiveQuery(() => db.settings.get("main"), []);
   const settings = stored ?? DEFAULT_SETTINGS;
   const t = dictionaries[settings.language];
@@ -146,6 +147,8 @@ export function App() {
                 setViewDay={setViewDay}
                 onEdit={(task) => setSheet({ kind: "edit", task })}
                 yesterdayTally={yesterdayTally}
+                pictures={pictures}
+                userId={sync.userId}
               />
             )}
             {tab === "areas" && <AreasTab tasks={tasks} settings={settings} />}
@@ -193,6 +196,7 @@ export function App() {
             dayText={dayLabel(shown, localeOf(settings.language))}
             settings={settings}
             tasks={tasks}
+            pictures={pictures}
           />
           <SettingsSheet
             open={settingsOpen}

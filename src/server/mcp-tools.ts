@@ -20,8 +20,20 @@ import {
 import { asUser, change, type FocusData, loadAll, writeChange } from "./focus-data";
 import type { Store } from "./handler";
 
+/** Reads one picture's bytes from the private bucket as the signed-in person. Null when it is not there. */
+export type PictureReader = (args: {
+  userId: string;
+  pictureId: string;
+  token: string;
+}) => Promise<{ data: string; mimeType: string } | null>;
+
+/** Most pictures get_task returns, so one answer stays small. */
+export const MAX_TOOL_PICTURES = 4;
+
 export interface ToolContext {
   store: Store;
+  /** Absent when the server has no storage address: get_task then returns no pictures. */
+  readPicture?: PictureReader;
   /** The moment the call happens; tests pin it. */
   now: () => Date;
 }
@@ -44,7 +56,12 @@ const category = z.enum(CATEGORIES as [CategoryId, ...CategoryId[]]);
 const effort = z.enum(["S", "M", "L"]);
 const importance = z.enum(["low", "normal", "high"]);
 const title = z.string().trim().min(1).max(200);
-const notes = z.string().max(4000);
+const notes = z
+  .string()
+  .max(4000)
+  .describe(
+    "Markdown: headings, bold, lists, links, quotes and task lists (- [ ] step). Raw HTML and web images are not shown.",
+  );
 const projectField = z
   .string()
   .trim()
@@ -54,15 +71,31 @@ const projectField = z
 
 class ToolError extends Error {}
 
-function claimsOf(ctx: { http?: { authInfo?: { extra?: Record<string, unknown> } } }): JWTPayload {
+type CallContext = { http?: { authInfo?: { token?: string; extra?: Record<string, unknown> } } };
+
+function claimsOf(ctx: CallContext): JWTPayload {
   const claims = ctx.http?.authInfo?.extra?.claims as JWTPayload | undefined;
   if (!claims?.sub) throw new ToolError("Not signed in.");
   return claims;
 }
 
-const reply = (value: unknown) => ({
-  content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
-});
+/** An answer that carries images beside its JSON. */
+class WithImages {
+  constructor(
+    readonly value: unknown,
+    readonly images: { data: string; mimeType: string }[],
+  ) {}
+}
+
+const reply = (value: unknown) =>
+  value instanceof WithImages
+    ? {
+        content: [
+          { type: "text" as const, text: JSON.stringify(value.value, null, 2) },
+          ...value.images.map((i) => ({ type: "image" as const, ...i })),
+        ],
+      }
+    : { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
 const fail = (message: string) => ({
   isError: true,
   content: [{ type: "text" as const, text: message }],
@@ -137,12 +170,12 @@ function find(data: FocusData, id: string): Task {
   return task;
 }
 
-function guard<A, C extends Parameters<typeof claimsOf>[0]>(
-  run: (args: A, claims: JWTPayload) => Promise<unknown>,
+function guard<A, C extends CallContext>(
+  run: (args: A, claims: JWTPayload, token: string) => Promise<unknown>,
 ) {
   return async (args: A, ctx: C) => {
     try {
-      return reply(await run(args, claimsOf(ctx)));
+      return reply(await run(args, claimsOf(ctx), ctx.http?.authInfo?.token ?? ""));
     } catch (e) {
       if (e instanceof ToolError) return fail(e.message);
       throw e;
@@ -233,13 +266,24 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     {
       title: "Get one task",
       description:
-        "Returns one task with its recent completions and progress notes, and the streak when it repeats. Changes nothing.",
+        "Returns one task with its notes (Markdown), its recent completions and progress notes, and the streak when it repeats. When pictures are synced, up to 4 of the task's pictures come back as images, newest first. Changes nothing.",
       inputSchema: z.strictObject({ id: z.string().min(1).max(100) }),
       annotations: read,
     },
-    guard(async ({ id }, claims) => {
+    guard(async ({ id }, claims, token) => {
       const data = await asUser(ctx.store, claims, loadAll);
       const task = find(data, id);
+      const pictureRows = data.pictures
+        .filter((p) => p.taskId === id && p.removedAt === null)
+        .sort((a, b) => b.createdAt - a.createdAt);
+      const images: { data: string; mimeType: string }[] = [];
+      if (ctx.readPicture)
+        for (const p of pictureRows.slice(0, MAX_TOOL_PICTURES)) {
+          const got = await ctx
+            .readPicture({ userId: String(claims.sub), pictureId: p.id, token })
+            .catch(() => null);
+          if (got) images.push(got);
+        }
       const when = moment(ctx, data);
       const history = data.completions
         .filter((c) => c.taskId === id && (c.log || c.undoneAt === null))
@@ -259,11 +303,15 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
             dayStart: data.settings.dayStart,
           })
         : null;
-      return {
-        ...view(task),
-        history,
-        streak: stats && { current: stats.streak, best: stats.best, atRisk: stats.atRisk },
-      };
+      return new WithImages(
+        {
+          ...view(task),
+          history,
+          streak: stats && { current: stats.streak, best: stats.best, atRisk: stats.atRisk },
+          pictures: { total: pictureRows.length, shown: images.length },
+        },
+        images,
+      );
     }),
   );
 

@@ -2,7 +2,7 @@ import { OAuthError, OAuthErrorCode } from "@modelcontextprotocol/server";
 import { createMcpHandler, protectedResourceHandler, withMcpAuth } from "mcp-handler";
 import { type AuthConfig, AuthError, verifyBearer } from "./auth";
 import type { Store } from "./handler";
-import { registerFocusTools } from "./mcp-tools";
+import { type PictureReader, registerFocusTools } from "./mcp-tools";
 
 export const MCP_PATH = "/api/mcp";
 export const METADATA_PATH = "/.well-known/oauth-protected-resource";
@@ -12,6 +12,7 @@ export interface McpDeps {
   auth: AuthConfig;
   /** Public address of this site, when the request cannot say it (a proxy that hides the host). */
   siteUrl?: string;
+  readPicture?: PictureReader;
   now?: () => Date;
 }
 
@@ -22,7 +23,11 @@ export interface McpDeps {
 export function mcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {
   const tools = createMcpHandler(
     (server) =>
-      registerFocusTools(server, { store: deps.store, now: deps.now ?? (() => new Date()) }),
+      registerFocusTools(server, {
+        store: deps.store,
+        readPicture: deps.readPicture,
+        now: deps.now ?? (() => new Date()),
+      }),
     { serverInfo: { name: "focus", version: "1.0.0" } },
   );
   return withMcpAuth(
@@ -63,5 +68,30 @@ export function metadataHandler(auth: AuthConfig, siteUrl?: string) {
         ? `${siteUrl}${MCP_PATH}`
         : new URL(MCP_PATH, new URL(req.url).origin).toString(),
     })(req);
+  };
+}
+
+/**
+ * Reads a picture through Supabase Storage with the person's own token, so the bucket's rules (their
+ * own folder only) decide what Claude can see, not this server. Null without a storage address.
+ */
+export function storageReader(
+  supabaseUrl: string | undefined,
+  anonKey?: string,
+): PictureReader | undefined {
+  if (!supabaseUrl) return undefined;
+  const base = supabaseUrl.replace(/\/$/, "");
+  return async ({ userId, pictureId, token }) => {
+    const res = await fetch(
+      `${base}/storage/v1/object/authenticated/pictures/${userId}/${pictureId}.webp`,
+      {
+        headers: { authorization: `Bearer ${token}`, ...(anonKey ? { apikey: anonKey } : {}) },
+      },
+    );
+    if (!res.ok) return null;
+    return {
+      data: Buffer.from(await res.arrayBuffer()).toString("base64"),
+      mimeType: res.headers.get("content-type")?.split(";")[0] || "image/webp",
+    };
   };
 }

@@ -1,6 +1,16 @@
 import { db as defaultDb, type FocusDb } from "./db";
 import { type Change, changedFields, type Kind } from "./sync-core";
-import type { Area, CategoryId, Completion, DayOverride, Settings, Task } from "./types";
+import {
+  type Area,
+  type CategoryId,
+  type Completion,
+  type DayOverride,
+  MAX_PICTURE_BYTES,
+  MAX_PICTURES_BYTES,
+  type Picture,
+  type Settings,
+  type Task,
+} from "./types";
 
 export type TaskDraft = Pick<
   Task,
@@ -155,3 +165,51 @@ export async function moveCategory(category: CategoryId, area: Area, db: FocusDb
     }
   });
 }
+
+export type PictureRefusal = "too-big" | "cap";
+
+/**
+ * Stores a resized picture on the task. Refuses, with the reason, when it alone passes 5 MB or the
+ * person's pictures would pass 25 MB together; nothing is stored then.
+ */
+export async function addPicture(
+  taskId: string,
+  blob: Blob,
+  db: FocusDb = defaultDb,
+): Promise<{ picture: Picture } | { refused: PictureRefusal }> {
+  if (blob.size > MAX_PICTURE_BYTES) return { refused: "too-big" };
+  const now = Date.now();
+  const picture: Picture = {
+    id: crypto.randomUUID(),
+    taskId,
+    bytes: blob.size,
+    createdAt: now,
+    removedAt: null,
+    blob,
+    uploaded: false,
+    purged: false,
+  };
+  return db.transaction("rw", db.pictures, db.outbox, async () => {
+    const used = (await db.pictures.toArray())
+      .filter((p) => p.removedAt === null)
+      .reduce((n, p) => n + p.bytes, 0);
+    if (used + blob.size > MAX_PICTURES_BYTES) return { refused: "cap" as const };
+    await db.pictures.add(picture);
+    await queue(db, "picture", picture.id, undefined, picture, now);
+    return { picture };
+  });
+}
+
+async function setRemoved(id: string, removedAt: number | null, db: FocusDb) {
+  await db.transaction("rw", db.pictures, db.outbox, async () => {
+    const before = await db.pictures.get(id);
+    if (!before) return;
+    const after = { ...before, removedAt };
+    await db.pictures.put(after);
+    await queue(db, "picture", id, before, after, Date.now());
+  });
+}
+
+export const removePicture = (id: string, db: FocusDb = defaultDb) =>
+  setRemoved(id, Date.now(), db);
+export const restorePicture = (id: string, db: FocusDb = defaultDb) => setRemoved(id, null, db);

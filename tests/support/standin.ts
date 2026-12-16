@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { SignJWT } from "jose";
 import type { AuthConfig } from "../../src/server/auth";
@@ -17,6 +17,26 @@ const SUPABASE_SHIM = `
   $$;
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
+
+  -- Supabase Storage keeps its objects in a table with row-level security on; this is that table's shape.
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text not null, public boolean not null default false,
+    file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id),
+    name text, owner_id text, metadata jsonb
+  );
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language plpgsql as $$
+  declare _parts text[];
+  begin
+    select string_to_array(name, '/') into _parts;
+    return _parts[1:array_length(_parts, 1) - 1];
+  end $$;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
 `;
 
 export interface StandIn {
@@ -31,7 +51,8 @@ export interface StandIn {
 export async function createStandIn(): Promise<StandIn> {
   const pg = new PGlite();
   await pg.exec(SUPABASE_SHIM);
-  await pg.exec(readFileSync("supabase/migrations/0001_focus_sync.sql", "utf8"));
+  for (const file of readdirSync("supabase/migrations").sort())
+    await pg.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   // Every account signed up through the stand-in is on the allow list, like the owner's address in production.
   const allowedEmails: string[] = [];
   const store: Store = { transaction: (fn) => pg.transaction((tx) => fn(tx)) };

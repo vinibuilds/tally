@@ -40,6 +40,6 @@ export default defineConfig({
     }),
   ],
   // The e2e run answers /api from a stand-in server; production serves /api as Vercel functions.
-  preview: { proxy: { "/api": "http://localhost:4181" } },
+  preview: { proxy: { "/api": `http://localhost:${process.env.E2E_API_PORT ?? 4181}` } },
   test: { include: ["tests/**/*.test.ts"] },
 });

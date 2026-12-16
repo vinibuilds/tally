@@ -131,3 +131,101 @@
     animation: none;
   }
 }
+
+/* Rendered notes. No colours here: a colour on a bare element would beat the utility classes. */
+@keyframes panel-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+.panel {
+  animation: sheet-in 160ms ease-out;
+}
+@media (min-width: 1024px) {
+  .panel {
+    animation: panel-in 160ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+.notes {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.notes > * + * {
+  margin-top: 0.75rem;
+}
+.notes h1,
+.notes h2,
+.notes h3,
+.notes h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.notes h1 {
+  font-size: 1.35rem;
+}
+.notes h2 {
+  font-size: 1.15rem;
+}
+.notes h3,
+.notes h4 {
+  font-size: 1rem;
+}
+.notes ul,
+.notes ol {
+  padding-left: 1.4rem;
+}
+.notes ul {
+  list-style: disc;
+}
+.notes ol {
+  list-style: decimal;
+}
+.notes li.task-list-item {
+  list-style: none;
+  margin-left: -1.4rem;
+}
+.notes li.task-list-item > p {
+  display: inline;
+}
+.notes blockquote {
+  border-left: 3px solid var(--line);
+  padding-left: 0.75rem;
+}
+.notes a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.notes code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--g0);
+  border-radius: 3px;
+  padding: 0.1em 0.3em;
+}
+.notes pre {
+  overflow-x: auto;
+  background: var(--g0);
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+}
+.notes pre code {
+  background: none;
+  padding: 0;
+}
+.notes table {
+  display: block;
+  overflow-x: auto;
+  font-size: 0.9rem;
+}
+.notes th,
+.notes td {
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.5rem;
+}

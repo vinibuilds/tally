@@ -21,6 +21,8 @@ const clock = () => new Date(NOW.getTime() + calls++ * 1000);
 let standIn: StandIn;
 let http: Server;
 let url: string;
+/** Every bucket read get_task made, as the person who asked. */
+const pictureReads: { userId: string; pictureId: string; token: string }[] = [];
 let owner: { id: string; token: string };
 let other: { id: string; token: string };
 
@@ -35,7 +37,20 @@ beforeAll(async () => {
       await writeChange(sql, change("completion", c.id, c, c.doneAt));
   });
   http = createServer(
-    webToNode(mcpHandler({ store: standIn.store, auth: standIn.auth, now: clock })),
+    webToNode(
+      mcpHandler({
+        store: standIn.store,
+        auth: standIn.auth,
+        now: clock,
+        readPicture: async (read) => {
+          pictureReads.push(read);
+          return {
+            data: Buffer.from(`image ${read.pictureId}`).toString("base64"),
+            mimeType: "image/webp",
+          };
+        },
+      }),
+    ),
   );
   await new Promise<void>((ok) => http.listen(0, "127.0.0.1", ok));
   url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/api/mcp`;
@@ -392,6 +407,59 @@ describe("tools", () => {
       expect(mine.title).toBe("Gym");
     } finally {
       await stranger.close();
+    }
+  });
+
+  // Intent (task page spec): with synced pictures, get_task returns up to 4 of them as images, so Claude can look.
+  it("returns the newest 4 pictures of a task as images and leaves removed ones out", async () => {
+    await asUser(standIn.store, { sub: owner.id, role: "authenticated" }, async (sql) => {
+      for (let i = 1; i <= 6; i++)
+        await writeChange(
+          sql,
+          change(
+            "picture",
+            `pic-${i}`,
+            {
+              taskId: "seed-gym",
+              bytes: 10,
+              createdAt: i * 1000,
+              removedAt: i === 6 ? 7000 : null,
+            },
+            i * 1000,
+          ),
+        );
+      await writeChange(
+        sql,
+        change(
+          "picture",
+          "pic-other",
+          { taskId: "seed-jj", bytes: 10, createdAt: 1, removedAt: null },
+          1,
+        ),
+      );
+    });
+    pictureReads.length = 0;
+    const res = (await client.callTool({ name: "get_task", arguments: { id: "seed-gym" } })) as {
+      content: { type: string; text?: string; data?: string; mimeType?: string }[];
+    };
+    const images = res.content.filter((c) => c.type === "image");
+    expect(images).toHaveLength(4);
+    expect(images.map((i) => Buffer.from(i.data ?? "", "base64").toString())).toEqual([
+      "image pic-5",
+      "image pic-4",
+      "image pic-3",
+      "image pic-2",
+    ]);
+    expect(images.every((i) => i.mimeType === "image/webp")).toBe(true);
+    expect(JSON.parse(res.content[0]?.text ?? "{}").pictures).toEqual({ total: 5, shown: 4 });
+    expect(pictureReads.every((r) => r.userId === owner.id && r.token === owner.token)).toBe(true);
+  });
+
+  it("names notes as Markdown in the tools that write them", async () => {
+    const { tools } = await client.listTools();
+    for (const name of ["add_task", "update_task"]) {
+      const tool = tools.find((x) => x.name === name);
+      expect(JSON.stringify(tool?.inputSchema)).toContain("Markdown");
     }
   });
 });

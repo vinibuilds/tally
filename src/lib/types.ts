@@ -48,6 +48,28 @@ export interface Completion {
   log?: boolean;
 }
 
+/**
+ * A picture on a task, kept as a set like completions: removal sets `removedAt`, nothing is deleted.
+ * `bytes`, `taskId`, `createdAt` and `removedAt` sync; `blob`, `uploaded` and `purged` belong to this device.
+ */
+export interface Picture {
+  id: string;
+  taskId: string;
+  bytes: number;
+  createdAt: number;
+  removedAt: number | null;
+  /** Null until this device has a copy (another device's picture, not yet opened). */
+  blob: Blob | null;
+  /** The copy in the private bucket exists. */
+  uploaded: boolean;
+  /** The removal reached the bucket and the local copy was dropped. */
+  purged: boolean;
+}
+
+/** Largest picture, and most a person keeps, after resizing. Also enforced by the bucket's rules. */
+export const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
+export const MAX_PICTURES_BYTES = 25 * 1024 * 1024;
+
 export type Language = "en" | "pt-BR";
 
 export interface Settings {

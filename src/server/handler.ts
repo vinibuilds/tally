@@ -21,7 +21,7 @@ export interface Store {
 
 export const PAGE = 500;
 const MAX_BODY = 2_000_000;
-const KINDS = new Set(["task", "completion", "settings"]);
+const KINDS = new Set(["task", "completion", "settings", "picture"]);
 
 /**
  * Every statement after this runs as the signed-in user, so the row-level-security policy,

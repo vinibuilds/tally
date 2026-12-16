@@ -1,7 +1,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "./db";
-import { supabase } from "./supabase";
+import { purgeRemoved, uploadPending } from "./pictures";
+import { supabase, supabasePictures } from "./supabase";
 import { httpTransport, syncOnce } from "./sync";
 
 export type SyncStatus = "saved" | "pending" | "synced" | "failed";
@@ -10,6 +11,7 @@ export interface SyncState {
   /** False when this build has no Supabase address, so sign-in is not offered. */
   available: boolean;
   email: string | null;
+  userId: string | null;
   status: SyncStatus;
   signIn: (provider: "google" | "github") => void;
   signOut: () => void;
@@ -51,6 +53,10 @@ export function useSync(): SyncState {
       do {
         again.current = false;
         await syncOnce(db, user.id, transport);
+        if (supabasePictures) {
+          await uploadPending(db, user.id, supabasePictures);
+          await purgeRemoved(db, user.id, supabasePictures);
+        }
       } while (again.current);
       setFailed(false);
       setSynced((await db.outbox.count()) === 0);
@@ -94,6 +100,7 @@ export function useSync(): SyncState {
   return {
     available: supabase !== null,
     email: user?.email ?? null,
+    userId: user?.id ?? null,
     status,
     signIn: (provider) => {
       supabase?.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });

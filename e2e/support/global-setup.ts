@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { nodeHandler } from "../../src/server/node-adapter";
 import { createStandIn } from "../../tests/support/standin";
 
-export const API_PORT = 4181;
+export const API_PORT = Number(process.env.E2E_API_PORT ?? 4181);
 
 /** The sync API on a Postgres stand-in (PGlite), reachable from the preview server at /api/sync. */
 export default async function globalSetup() {

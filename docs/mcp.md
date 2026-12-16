@@ -29,17 +29,22 @@ slash). Vercel passes the host on its own, and setting it pins the resource to t
 
 ## Tools
 
-| Tool                                  | Changes                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------ |
-| `list_today(area?)`                   | Nothing. Today's list in Focus order with each reason, and what is done.       |
-| `what_next()`                         | Nothing. The one task to do first (the four-step order) and the next three.    |
-| `list_tasks(area?, status?, source?)` | Nothing. Up to 200 tasks; status `open` (default), `done`, `deleted` or `all`. |
-| `get_task(id)`                        | Nothing. One task, recent completions and notes, streak.                       |
-| `add_task(...)`                       | Adds a task with source `claude`. Optional `project` names the repository.     |
-| `update_task(id, ...)`                | Title, notes, effort (S/M/L), importance, deadline, project.                   |
-| `complete_task(id, note?)`            | Ticks the task done for today.                                                 |
-| `log_progress(id, note)`              | Saves a progress note without ticking the task.                                |
-| `get_progress(from, to)`              | Nothing. What was done and noted per day, planned versus done, habit streaks.  |
+| Tool                                  | Changes                                                                           |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| `list_today(area?)`                   | Nothing. Today's list in Focus order with each reason, and what is done.          |
+| `what_next()`                         | Nothing. The one task to do first (the four-step order) and the next three.       |
+| `list_tasks(area?, status?, source?)` | Nothing. Up to 200 tasks; status `open` (default), `done`, `deleted` or `all`.    |
+| `get_task(id)`                        | Nothing. One task, notes, recent completions, streak, up to 4 pictures as images. |
+| `add_task(...)`                       | Adds a task with source `claude`. Optional `project` names the repository.        |
+| `update_task(id, ...)`                | Title, notes, effort (S/M/L), importance, deadline, project.                      |
+| `complete_task(id, note?)`            | Ticks the task done for today.                                                    |
+| `log_progress(id, note)`              | Saves a progress note without ticking the task.                                   |
+| `get_progress(from, to)`              | Nothing. What was done and noted per day, planned versus done, habit streaks.     |
+
+Notes are Markdown (headings, bold, lists, links, quotes, `- [ ]` steps); the app shows steps as tickable and counts
+them on the row. `get_task` reads the task's newest pictures (up to 4) from the private `pictures` bucket with the
+caller's own token, so the bucket's rules decide what it can see. It needs `SUPABASE_URL`; set `SUPABASE_ANON_KEY` too
+if the project's gateway asks for an `apikey` header. Without them it returns the task and no images.
 
 Writes use the sync merge: each field takes the later write, so a change from Claude and one from the phone both
 survive when they touch different fields. A progress note is stored as an already-undone completion marked `log`, so

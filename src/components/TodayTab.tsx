@@ -3,14 +3,17 @@ import { addDays, dayLabel, minutesOfDay } from "../lib/day";
 import { rank } from "../lib/rank";
 import { reasonText } from "../lib/reason";
 import { activeCompletion, isDueOn, isMissed } from "../lib/recurrence";
-import { reTick, tick, untick } from "../lib/repo";
+import { reTick, tick, untick, updateTask } from "../lib/repo";
 import { type Ctx, yearGrid } from "../lib/stats";
+import { stepCount, toggleStep } from "../lib/steps";
 import { localeOf } from "../lib/strings";
-import type { Area, Completion, Settings, Task } from "../lib/types";
+import type { Area, Completion, Picture, Settings, Task } from "../lib/types";
 import { AREAS } from "../lib/types";
+import { livePictures, usePictureUrl } from "../lib/usePictureUrl";
 import { useStrings } from "../strings-context";
 import { CuePrompt } from "./CuePrompt";
 import { TallyMarks, WeekStrip } from "./Tally";
+import { TaskPage } from "./TaskPage";
 import { useToast } from "./Toasts";
 import { CheckIcon, Chip } from "./ui";
 import { WhySheet } from "./WhySheet";
@@ -25,6 +28,8 @@ export interface TodayProps {
   setViewDay: (d: string) => void;
   onEdit: (t: Task) => void;
   yesterdayTally: number | null;
+  pictures: Picture[];
+  userId: string | null;
 }
 
 export function TodayTab({
@@ -37,11 +42,14 @@ export function TodayTab({
   setViewDay,
   onEdit,
   yesterdayTally,
+  pictures,
+  userId,
 }: TodayProps) {
   const t = useStrings();
   const toast = useToast();
   const [area, setArea] = useState<Area | "all">("all");
   const [why, setWhy] = useState(false);
+  const [pageId, setPageId] = useState<string | null>(null);
   const isToday = viewDay === today;
 
   const planned = tasks.filter((x) => isDueOn(x, completions, viewDay, today));
@@ -69,6 +77,8 @@ export function TodayTab({
     }
   }
 
+  const pageTask = tasks.find((x) => x.id === pageId && x.deletedAt === null) ?? null;
+  const pageDone = pageTask ? activeCompletion(completions, pageTask.id, viewDay) : undefined;
   const loc = localeOf(settings.language);
   const ctx: Ctx = { tasks, completions, today, dayStart: settings.dayStart };
   const grid = yearGrid(ctx);
@@ -169,6 +179,31 @@ export function TodayTab({
         )}
 
         <WhySheet open={why} onOpenChange={setWhy} />
+        <TaskPage
+          task={pageTask}
+          done={pageDone !== undefined}
+          meta={
+            pageTask
+              ? [
+                  pageTask.time,
+                  t.today.minutes(pageTask.minutes),
+                  t.areas[pageTask.area],
+                  pageTask.deadline,
+                ]
+              : []
+          }
+          pictures={pageTask ? livePictures(pictures, pageTask.id) : []}
+          userId={userId}
+          onToggle={() => pageTask && toggle(pageTask, pageDone)}
+          onToggleStep={(line) =>
+            pageTask && updateTask(pageTask.id, { notes: toggleStep(pageTask.notes, line) })
+          }
+          onEdit={() => {
+            if (pageTask) onEdit(pageTask);
+            setPageId(null);
+          }}
+          onClose={() => setPageId(null)}
+        />
 
         {isToday && <CuePrompt tasks={tasks} />}
       </div>
@@ -194,7 +229,8 @@ export function TodayTab({
                   r.reason.kind === "dontMissTwice" ? t.today.atRisk : null,
                 ]}
                 onToggle={() => toggle(r.task)}
-                onEdit={() => onEdit(r.task)}
+                onOpen={() => setPageId(r.task.id)}
+                pictures={pictures}
                 done={false}
               />
             ))}
@@ -215,7 +251,8 @@ export function TodayTab({
                 task={task}
                 meta={[t.today.minutes(task.minutes), t.areas[task.area]]}
                 onToggle={() => toggle(task, c)}
-                onEdit={() => onEdit(task)}
+                onOpen={() => setPageId(task.id)}
+                pictures={pictures}
                 done
               />
             ))}
@@ -234,16 +271,21 @@ function Row({
   task,
   meta,
   onToggle,
-  onEdit,
+  onOpen,
+  pictures,
   done,
 }: {
   task: Task;
   meta: (string | null)[];
   onToggle: () => void;
-  onEdit: () => void;
+  onOpen: () => void;
+  pictures: Picture[];
   done: boolean;
 }) {
   const t = useStrings();
+  const steps = stepCount(task.notes);
+  const thumb = usePictureUrl(livePictures(pictures, task.id)[0]?.blob ?? null);
+  const details = [...meta, steps.total > 0 ? `${steps.done}/${steps.total}` : null];
   return (
     <li className="flex items-center rounded-md border-[1.5px] border-line bg-surface">
       <button
@@ -255,16 +297,28 @@ function Row({
       >
         <CheckIcon on={done} />
       </button>
-      <button type="button" onClick={onEdit} className="min-h-14 flex-1 py-2 pr-4 text-left">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={t.page.open(task.title)}
+        className="min-h-14 min-w-0 flex-1 py-2 pr-4 text-left"
+      >
         <span
           className={`block font-medium ${done ? "text-muted line-through decoration-[1.5px]" : ""}`}
         >
           {task.title}
         </span>
         <span className="block font-mono text-xs text-muted">
-          {meta.filter(Boolean).join(" · ")}
+          {details.filter(Boolean).join(" · ")}
         </span>
       </button>
+      {thumb && (
+        <img
+          src={thumb}
+          alt=""
+          className="mr-2 size-10 shrink-0 rounded-md border-[1.5px] border-line object-cover"
+        />
+      )}
     </li>
   );
 }
