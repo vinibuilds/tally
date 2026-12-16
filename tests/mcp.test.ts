@@ -162,7 +162,7 @@ describe("tools", () => {
     expect(next.next).toMatchObject({
       title: "Post on Instagram",
       step: 2,
-      reason: "You missed it last time. Doing it today keeps your 2-day streak going",
+      reason: "Skipped last time. Ticking it today keeps your 2-day run going",
     });
     expect(next.after.map((x: { title: string }) => x.title)).toEqual(["Gym", "Jiu-jitsu"]);
     const today = (await call(client, "list_today")).json;
@@ -367,7 +367,7 @@ describe("tools", () => {
       expect((await call(mine, "what_next")).json).toEqual({
         day: "2026-12-16",
         next: null,
-        message: "All done for today. Nice work.",
+        message: "That's the day: every task ticked.",
       });
       const added = (await call(mine, "add_task", { title: "Water the plants" })).json.added;
       expect((await call(mine, "what_next")).json.next.title).toBe("Water the plants");
