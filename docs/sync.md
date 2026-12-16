@@ -53,7 +53,7 @@ listed without one).
 
 The crew does this; the owner only signs in to Supabase, GitHub and Google and consents to use them.
 
-1. Create the Supabase project and run every file in `supabase/migrations/` in order (Management API and SQL). Apply each new migration to the live project before deploying code that needs it: `0002` is required by the Claude connector, and its tool calls fail without it.
+1. Create the Supabase project and run every file in `supabase/migrations/` in order (Management API and SQL). Apply each new migration to the live project before deploying code that needs it: `0003` is required by the Claude connector, and its tool calls fail without it.
    The table lives in the `focus` schema, which the public Data API does not expose.
 2. Enable the Google and GitHub providers with OAuth apps whose callback is
    `https://<project>.supabase.co/auth/v1/callback` (made in the task browser after a sign-in handoff),
