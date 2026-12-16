@@ -16,13 +16,14 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e
 ## Deploy
 
 The site is a static build hosted on Vercel's free Hobby plan.
+Live: https://focus-eta-one.vercel.app
 
 ```
 VERCEL_TOKEN=<token> pnpm deploy:vercel
 ```
 
 Create the token at https://vercel.com/account/tokens. The first run creates the `focus` project
-(override with `VERCEL_PROJECT`); later runs redeploy it. The command prints the production URL.
+(override with `VERCEL_PROJECT`); each run also makes the project public, since a phone cannot install behind Vercel sign-in. Later runs redeploy it. The command prints the production URL.
 Never commit the token.
 
 Check a deployment in headless Chromium (loads, installable manifest, service worker, works offline):

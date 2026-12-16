@@ -1,7 +1,7 @@
 // One-command deploy: build, package dist as a Vercel prebuilt output, upload, print the URL.
 // Needs VERCEL_TOKEN in the environment; nothing is written to the repo except the gitignored .vercel folder.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const PROJECT = process.env.VERCEL_PROJECT ?? "focus";
 const VERCEL = "vercel@latest";
@@ -59,4 +59,28 @@ const url = run(
   ["dlx", VERCEL, "deploy", "--prebuilt", "--prod", "--yes", "--token", process.env.VERCEL_TOKEN],
   true,
 ).trim();
-console.log(`\nDeployed: ${url}`);
+// New Vercel projects put deployments behind Vercel sign-in, which blocks a phone install.
+// Focus is a static site with no server data, so the project is made public and its stable
+// production address (not the per-deploy one) is printed.
+const { projectId, orgId } = JSON.parse(readFileSync(".vercel/project.json", "utf8"));
+const api = async (method, path, body) => {
+  const res = await fetch(
+    `https://api.vercel.com${path}${path.includes("?") ? "&" : "?"}teamId=${orgId}`,
+    {
+      method,
+      headers: {
+        authorization: `Bearer ${process.env.VERCEL_TOKEN}`,
+        "content-type": "application/json",
+      },
+      body: body && JSON.stringify(body),
+    },
+  );
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status}`);
+  return res.json();
+};
+await api("PATCH", `/v9/projects/${projectId}`, { ssoProtection: null });
+const project = await api("GET", `/v9/projects/${projectId}`);
+const aliases = project.targets?.production?.alias ?? [];
+const site = aliases.length ? `https://${aliases.sort((a, b) => a.length - b.length)[0]}` : url;
+writeFileSync(".vercel/last-url.txt", `${site}\n`);
+console.log(`\nDeployed: ${site}`);

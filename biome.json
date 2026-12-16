@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!dist",
+      "!.vercel",
       "!node_modules",
       "!pnpm-lock.yaml",
       "!public",
