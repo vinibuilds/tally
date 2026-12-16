@@ -43,7 +43,7 @@ The crew does this; the owner only signs in to Supabase, GitHub and Google and c
    add the Focus site URL under URL Configuration, and switch sign-ups off once the owner is in.
 3. Deploy with these in the environment, kept in Infinitary secrets and never printed:
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public, baked into the build; the deploy stops without them),
-   and for the function `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address),
+   and for the function `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address, with no `sslmode` or `sslrootcert` parameter: they would replace the pinned CA),
    `FOCUS_ALLOWED_EMAILS` (the function refuses every account while it is empty) and, for a project that
    still uses the shared JWT secret, `SUPABASE_JWT_SECRET`. `pnpm deploy:vercel` bundles `api/sync.ts`,
    uploads the function variables and deploys.
