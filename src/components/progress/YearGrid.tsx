@@ -63,7 +63,8 @@ const KEY_STEP: Record<string, number> = {
 
 /**
  * The whole grid is one control: a tap picks the square under the finger (squares are far below
- * 44 px, so the line under the grid says which day was picked), arrow keys move day by day.
+ * 44 px, so the line under the grid says which day was picked). Left and right arrows move a
+ * week, up and down a day, following the squares on screen.
  */
 export function YearGrid({ grid, locale, today }: { grid: Grid; locale: string; today: string }) {
   const t = useStrings();
