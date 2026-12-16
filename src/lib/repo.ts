@@ -230,26 +230,32 @@ export async function clearNote(day: string, db: FocusDb = defaultDb) {
 /**
  * Reverse everything Claude changed for `day` that is not yet undone, newest first, with the app's own
  * rules: an added task is soft-deleted, a tick gets `undoneAt`, and a changed field gets its old value
- * back as a new write, unless the person has edited that field since. Returns the ids of the log rows whose effect it applied; a row the person had already reverted is only marked.
+ * back as a new write, unless the person has edited that field since. Returns the rows whose effect it applied; a row the person had already reverted is only marked.
  */
-export async function undoClaude(day: string, db: FocusDb = defaultDb): Promise<string[]> {
+export interface UndoneClaude {
+  id: string;
+  /** For a change: the fields Undo restored, so taking it back re-applies only those. */
+  fields?: string[];
+}
+
+export async function undoClaude(day: string, db: FocusDb = defaultDb): Promise<UndoneClaude[]> {
   return db.transaction("rw", db.tasks, db.completions, db.claudeLog, db.outbox, async () => {
     const rows = (await db.claudeLog.where("day").equals(day).toArray())
       .filter((r) => r.op !== "use" && r.undoneAt === null)
       .sort((a, b) => b.at - a.at);
-    const applied: string[] = [];
+    const applied: UndoneClaude[] = [];
     for (const row of rows) {
       const task = await db.tasks.get(row.taskId);
       if (row.op === "add") {
         if (task && task.deletedAt === null) {
           await removeTask(task.id, db);
-          applied.push(row.id);
+          applied.push({ id: row.id });
         }
       } else if (row.op === "tick") {
         const c = row.completionId ? await db.completions.get(row.completionId) : undefined;
         if (c && c.undoneAt === null) {
           await untick(c.id, db);
-          applied.push(row.id);
+          applied.push({ id: row.id });
         }
       } else if (row.op === "change" && task && row.before) {
         const current = flatten(task);
@@ -260,7 +266,7 @@ export async function undoClaude(day: string, db: FocusDb = defaultDb): Promise<
         );
         if (Object.keys(restore).length) {
           await updateTask(task.id, restore, db);
-          applied.push(row.id);
+          applied.push({ id: row.id, fields: Object.keys(restore) });
         }
       }
       const marked = { ...row, undoneAt: Date.now() };
@@ -275,9 +281,10 @@ export async function undoClaude(day: string, db: FocusDb = defaultDb): Promise<
  * Take back an Undo: the given log rows are put back oldest first, the reverse of `undoClaude`. A changed
  * field is only re-applied while it still holds the restored value, so an edit made since is kept.
  */
-export async function redoClaude(ids: string[], db: FocusDb = defaultDb) {
+export async function redoClaude(undone: UndoneClaude[], db: FocusDb = defaultDb) {
   await db.transaction("rw", db.tasks, db.completions, db.claudeLog, db.outbox, async () => {
-    const rows = (await Promise.all(ids.map((id) => db.claudeLog.get(id))))
+    const fieldsOf = new Map(undone.map((u) => [u.id, u.fields]));
+    const rows = (await Promise.all(undone.map((u) => db.claudeLog.get(u.id))))
       .filter((r): r is ClaudeLog => r !== undefined && r.undoneAt !== null)
       .sort((a, b) => a.at - b.at);
     for (const row of rows) {
@@ -291,7 +298,9 @@ export async function redoClaude(ids: string[], db: FocusDb = defaultDb) {
         const current = flatten(task);
         const reapply = Object.fromEntries(
           Object.entries(row.after).filter(
-            ([k]) => JSON.stringify(current[k]) === JSON.stringify(row.before?.[k]),
+            ([k]) =>
+              fieldsOf.get(row.id)?.includes(k) &&
+              JSON.stringify(current[k]) === JSON.stringify(row.before?.[k]),
           ),
         );
         if (Object.keys(reapply).length) await updateTask(task.id, reapply, db);

@@ -256,6 +256,35 @@ describe("taking back an Undo after the person removed things by hand", () => {
   });
 });
 
+describe("taking back an Undo after the person reverted one field of a change", () => {
+  it("re-applies only the field Undo restored", async () => {
+    const { phone, claude } = await ownerWithSeed("redo-field@example.com");
+    try {
+      await call(claude, "update_task", {
+        id: "seed-gym",
+        title: "Gym (Claude)",
+        deadline: "2026-12-30",
+      });
+      await phone.sync();
+      appLater();
+      // The person removes the deadline Claude set before pressing Undo.
+      await updateTask("seed-gym", { deadline: null }, phone.db);
+      appLater();
+      const undone = await undoClaude(DAY, phone.db);
+      expect(undone).toEqual([{ id: expect.any(String), fields: ["title"] }]);
+      expect(await phone.db.tasks.get("seed-gym")).toMatchObject({ title: "Gym", deadline: null });
+      appLater();
+      await redoClaude(undone, phone.db);
+      expect(await phone.db.tasks.get("seed-gym")).toMatchObject({
+        title: "Gym (Claude)",
+        deadline: null,
+      });
+    } finally {
+      await claude.close();
+    }
+  });
+});
+
 describe("the day note", () => {
   it("round trips through Claude and the app, and the person can clear it", async () => {
     const { user, phone, claude } = await ownerWithSeed("note@example.com");
