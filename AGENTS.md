@@ -17,6 +17,14 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e
 `pnpm e2e` builds and serves `dist` on port 4173; it needs `pnpm exec playwright install chromium`
 once. `pnpm format` applies Biome fixes. `pnpm icons` regenerates the PNG icons.
 
+## Deploy
+
+Hosted as a static site on Vercel (Hobby plan). `VERCEL_TOKEN=... pnpm deploy:vercel` builds `dist`, packages
+it as a Vercel prebuilt output (`scripts/deploy.mjs`) and prints the production URL. The token lives in
+Infinitary secrets, never in the repo. `pnpm check:live <url>` proves a deployment in headless Chromium:
+it loads, the manifest is installable, the service worker controls the page and the app renders offline.
+No data leaves the device.
+
 ## Layout
 
 - `src/lib`: pure domain logic and storage. `day.ts` (4 AM day boundary), `recurrence.ts`,
