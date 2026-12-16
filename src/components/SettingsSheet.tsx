@@ -29,7 +29,7 @@ export function SettingsSheet({
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = `focus-export-${data.exportedAt.slice(0, 10)}.json`;
+    a.download = `tally-export-${data.exportedAt.slice(0, 10)}.json`;
     a.click();
     // iPhone Safari fetches the file only after its download prompt is confirmed.
     setTimeout(() => URL.revokeObjectURL(url), 30_000);

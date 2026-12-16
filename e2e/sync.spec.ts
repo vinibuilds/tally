@@ -89,7 +89,7 @@ test("Export my data downloads the tasks, completions and settings as JSON", asy
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export my data" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^focus-export-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^tally-export-\d{4}-\d{2}-\d{2}\.json$/);
   const { readFile } = await import("node:fs/promises");
   const data = JSON.parse(await readFile((await file.path()) ?? "", "utf8"));
   expect(data.app).toBe("focus");

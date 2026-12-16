@@ -15,8 +15,8 @@ export default defineConfig({
         navigateFallback: "/index.html",
       },
       manifest: {
-        name: "Focus",
-        short_name: "Focus",
+        name: "Tally",
+        short_name: "Tally",
         description: "What to do today, and what to do first.",
         start_url: "/",
         scope: "/",

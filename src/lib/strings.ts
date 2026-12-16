@@ -2,7 +2,7 @@ import type { Area, CategoryId, Language } from "./types";
 
 /** Every word the app shows lives here. English is the default; pt-BR must keep the same keys. */
 const en = {
-  appName: "Focus",
+  appName: "Tally",
   tabs: { today: "Today", areas: "Areas", progress: "Progress" },
   nav: "Main",
   status: {
@@ -45,7 +45,7 @@ const en = {
   },
   why: {
     intro:
-      "Focus puts one thing first. It walks down four steps and takes the first step that has something in it.",
+      "Tally puts one thing first. It walks down four steps and takes the first step that has something in it.",
     steps: [
       {
         title: "Fixed time, starting soon",
@@ -61,7 +61,7 @@ const en = {
     inside:
       "Inside a step, Study and Work rise during peak hours (7:30 to 12:30) and short tasks rise after them. Ties go to the shorter task, then the older one.",
     streak:
-      'A streak survives one missed day and breaks only after two in a row. Focus says "at risk", never "lost".',
+      'A streak survives one missed day and breaks only after two in a row. Tally says "at risk", never "lost".',
     noDepletion:
       "The order does not rely on willpower running out: that idea failed a large replication.",
     sourcesTitle: "Sources",
@@ -227,7 +227,7 @@ const en = {
     peakTo: "To",
     language: "Language",
     account: "Sync across devices",
-    accountHelp: "Sign in to keep your phone and computer the same. Focus keeps working offline.",
+    accountHelp: "Sign in to keep your phone and computer the same. Tally keeps working offline.",
     signInGoogle: "Sign in with Google",
     signInGithub: "Sign in with GitHub",
     signedInAs: (email: string) => `Signed in as ${email}`,
@@ -249,7 +249,7 @@ const en = {
 export type Strings = typeof en;
 
 const ptBR: Strings = {
-  appName: "Focus",
+  appName: "Tally",
   tabs: { today: "Hoje", areas: "Áreas", progress: "Progresso" },
   nav: "Principal",
   status: {
@@ -292,7 +292,7 @@ const ptBR: Strings = {
   },
   why: {
     intro:
-      "O Focus coloca uma coisa na frente. Ele desce quatro passos e fica com o primeiro que tiver algo.",
+      "O Tally coloca uma coisa na frente. Ele desce quatro passos e fica com o primeiro que tiver algo.",
     steps: [
       {
         title: "Horário marcado, logo mais",
@@ -308,7 +308,7 @@ const ptBR: Strings = {
     inside:
       "Dentro de um passo, Estudo e Trabalho sobem nas horas de pico (7:30 às 12:30) e as tarefas curtas sobem depois. Empates vão para a mais curta, depois a mais antiga.",
     streak:
-      'Uma sequência sobrevive a um dia perdido e só quebra com dois seguidos. O Focus diz "em risco", nunca "perdida".',
+      'Uma sequência sobrevive a um dia perdido e só quebra com dois seguidos. O Tally diz "em risco", nunca "perdida".',
     noDepletion:
       "A ordem não depende de a força de vontade acabar: essa ideia falhou em uma grande replicação.",
     sourcesTitle: "Fontes",
@@ -480,7 +480,7 @@ const ptBR: Strings = {
     language: "Idioma",
     account: "Sincronizar entre aparelhos",
     accountHelp:
-      "Entre para manter o celular e o computador iguais. O Focus continua funcionando offline.",
+      "Entre para manter o celular e o computador iguais. O Tally continua funcionando offline.",
     signInGoogle: "Entrar com Google",
     signInGithub: "Entrar com GitHub",
     signedInAs: (email: string) => `Conectado como ${email}`,
