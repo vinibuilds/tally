@@ -45,7 +45,7 @@ The crew does this; the owner only signs in to Supabase, GitHub and Google and c
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public, baked into the build; the deploy stops without them),
    and for the function `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address, with no `sslmode` or `sslrootcert` parameter: they would replace the pinned CA),
    `FOCUS_ALLOWED_EMAILS` (the function refuses every account while it is empty) and, for a project that
-   still uses the shared JWT secret, `SUPABASE_JWT_SECRET`. `pnpm deploy:vercel` bundles `api/sync.ts`,
+   still uses the shared JWT secret, `SUPABASE_JWT_SECRET`. `pnpm deploy:vercel` bundles the functions in `api/` (sync, and the MCP server described in `docs/mcp.md`),
    uploads the function variables and deploys.
 4. Live proof: sign in on the deployed site, and again from the installed home-screen app on the phone,
    where an OAuth redirect out of a standalone web app is the likeliest thing to break.

@@ -24,8 +24,8 @@ registration, and set the **authorization path** to `/oauth/consent` with the si
 `https://<site>/**` to the redirect allow list so the consent page can send the owner through sign-in and back.
 
 Deploy variables: those in [sync.md](sync.md), plus `FOCUS_TIMEZONE` (an IANA name such as `Europe/Berlin`; the day
-starts at 4:00 in this zone, and it defaults to `UTC`) and `FOCUS_SITE_URL` (the public address, with no trailing
-slash) so the metadata names the right address behind any proxy.
+starts at 4:00 in this zone, and it defaults to `UTC`) and, only behind a proxy that hides the host, `FOCUS_SITE_URL` (the public address, with no trailing
+slash). Vercel passes the host on its own, and setting it pins the resource to that one address.
 
 ## Tools
 

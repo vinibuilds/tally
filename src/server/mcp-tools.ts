@@ -161,7 +161,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "List today's tasks",
       description:
         "Lists everything planned for today in Focus, in the order Focus would do it, with the reason for each position, plus what is already done today. Changes nothing. Optional area filter: work, routine or hobby.",
-      inputSchema: z.object({ area: area.optional() }),
+      inputSchema: z.strictObject({ area: area.optional() }),
       annotations: read,
     },
     guard(async ({ area: only }, claims) => {
@@ -182,7 +182,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "What to do next",
       description:
         "Says which single task to do first right now, with the reason, using Focus's four-step order (fixed time soon, don't miss twice, due today, most value per minute), and the next three under after. Changes nothing.",
-      inputSchema: z.object({}),
+      inputSchema: z.strictObject({}),
       annotations: read,
     },
     guard(async (_args, claims) => {
@@ -205,7 +205,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "List tasks",
       description:
         "Lists tasks stored in Focus, newest first, at most 200. status open (default) means not deleted and not finished; done means a one-off task that was ticked; deleted; or all. Changes nothing.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         area: area.optional(),
         status: z.enum(["open", "done", "deleted", "all"]).optional(),
         source: z.enum(["local", "notion", "claude"]).optional(),
@@ -234,7 +234,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "Get one task",
       description:
         "Returns one task with its recent completions and progress notes, and the streak when it repeats. Changes nothing.",
-      inputSchema: z.object({ id: z.string().min(1).max(100) }),
+      inputSchema: z.strictObject({ id: z.string().min(1).max(100) }),
       annotations: read,
     },
     guard(async ({ id }, claims) => {
@@ -273,7 +273,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "Add a task",
       description:
         "Creates a new task in Focus with source claude. It shows up on the person's phone after the next sync. Give weekdays (0 = Sunday … 6 = Saturday) to repeat it; otherwise it is planned once on day (default today). Changes Focus data only.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         title,
         category: category.optional(),
         area: area.optional().describe("Defaults to the category's area"),
@@ -328,7 +328,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "Update a task",
       description:
         "Changes the given fields of one existing task in Focus: title, notes, effort, importance, deadline (null removes it) or project (null removes it). Fields you leave out stay as they are. Changes Focus data only.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         id: z.string().min(1).max(100),
         title: title.optional(),
         notes: notes.optional(),
@@ -372,7 +372,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "Complete a task",
       description:
         "Ticks one task as done for today in Focus, with an optional note about what was done. Does nothing if it is already ticked today. Changes Focus data only.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         id: z.string().min(1).max(100),
         note: z.string().max(1000).optional(),
       }),
@@ -384,7 +384,10 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
         const task = find(data, id);
         if (task.deletedAt !== null) throw new ToolError("That task was deleted.");
         const when = moment(ctx, data);
-        const existing = activeCompletion(data.completions, id, when.today);
+        // A one-off is done once, whatever day it was ticked; a habit is done once per day.
+        const existing = task.weekdays
+          ? activeCompletion(data.completions, id, when.today)
+          : data.completions.find((c) => c.taskId === id && c.undoneAt === null);
         if (existing) return { alreadyDone: { day: existing.day, note: existing.note } };
         const done: Completion = {
           id: crypto.randomUUID(),
@@ -394,6 +397,14 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
           note: note ?? "",
           undoneAt: null,
         };
+        // The app matches a one-off's tick to its planned day, so a task planned for later moves to today first.
+        if (!task.weekdays && task.day && task.day > when.today)
+          await writeChange(sql, {
+            kind: "task",
+            id,
+            fields: { day: when.today, updatedAt: done.doneAt },
+            t: done.doneAt,
+          });
         await writeChange(sql, change("completion", done.id, done, done.doneAt));
         return { completed: { task: task.title, day: done.day, note: done.note } };
       });
@@ -406,7 +417,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "Log progress on a task",
       description:
         "Saves a progress note on a task without ticking it, for work that is under way. Notes show in get_task and get_progress. Changes Focus data only.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         id: z.string().min(1).max(100),
         note: z.string().trim().min(1).max(1000),
       }),
@@ -440,7 +451,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
       title: "Get progress between two days",
       description:
         "Reports what was done and noted from one day to another (YYYY-MM-DD, at most 366 days), the planned versus done count, and each habit's streak today. Changes nothing.",
-      inputSchema: z.object({ from: dayString, to: dayString }),
+      inputSchema: z.strictObject({ from: dayString, to: dayString }),
       annotations: read,
     },
     guard(async ({ from, to }, claims) => {

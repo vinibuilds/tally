@@ -57,7 +57,10 @@ async function connect(token: string) {
 }
 
 async function call(client: Client, name: string, args: Record<string, unknown> = {}) {
-  const res = (await client.callTool({ name, arguments: args })) as {
+  // A refused argument list may come back as an error result or as a protocol error; both are a refusal.
+  const res = (await client
+    .callTool({ name, arguments: args })
+    .catch((e: Error) => ({ isError: true, content: [{ text: e.message }] }))) as {
     isError?: boolean;
     content: { text: string }[];
   };
@@ -261,6 +264,45 @@ describe("tools", () => {
     expect(rows.rows).toHaveLength(1);
   });
 
+  let later = { id: "" };
+  it("ticks a one-off once, and moves one planned for later to today first", async () => {
+    later = (await call(client, "add_task", { title: "Renew passport", day: "2026-12-20" })).json
+      .added;
+    expect((await call(client, "complete_task", { id: later.id })).json.completed.day).toBe(
+      "2026-12-16",
+    );
+    expect((await call(client, "get_task", { id: later.id })).json.schedule).toBe(
+      "once, on 2026-12-16",
+    );
+    expect((await call(client, "complete_task", { id: later.id })).json.alreadyDone.day).toBe(
+      "2026-12-16",
+    );
+
+    // Done on an earlier day: ticking again does not add a second tick.
+    await asUser(standIn.store, { sub: owner.id, role: "authenticated" }, async (sql) => {
+      const task = {
+        ...SEED_TASKS[0],
+        id: "old-one-off",
+        title: "Old",
+        weekdays: null,
+        day: "2026-12-10",
+      };
+      await writeChange(sql, change("task", task.id, task, 1));
+      const done = {
+        id: "old-done",
+        taskId: task.id,
+        day: "2026-12-10",
+        doneAt: 2,
+        note: "",
+        undoneAt: null,
+      };
+      await writeChange(sql, change("completion", done.id, done, 2));
+    });
+    expect((await call(client, "complete_task", { id: "old-one-off" })).json.alreadyDone.day).toBe(
+      "2026-12-10",
+    );
+  });
+
   it("logs progress without ticking the task, and get_progress reports it", async () => {
     const logged = (
       await call(client, "log_progress", { id: "seed-gym", note: "Warm-up only, knee hurt" })
@@ -277,11 +319,14 @@ describe("tools", () => {
 
     const progress = (await call(client, "get_progress", { from: "2026-12-13", to: "2026-12-16" }))
       .json;
-    expect(progress).toMatchObject({ planned: 11, resolved: 8, done: 6 });
+    expect(progress).toMatchObject({ planned: 12, resolved: 9, done: 7 });
     const last = progress.days.at(-1);
     expect(last).toEqual({
       day: "2026-12-16",
-      done: [{ taskId: "seed-instagram", task: "Post on Instagram", note: "Reel posted" }],
+      done: [
+        { taskId: "seed-instagram", task: "Post on Instagram", note: "Reel posted" },
+        { taskId: later.id, task: "Renew passport", note: "" },
+      ],
       notes: [{ taskId: "seed-gym", task: "Gym", note: "Warm-up only, knee hurt" }],
     });
     const gym = progress.habits.find((h: { id: string }) => h.id === "seed-gym");
@@ -304,6 +349,10 @@ describe("tools", () => {
       true,
     );
     expect((await call(client, "add_task", { title: "" })).isError).toBe(true);
+    expect((await call(client, "update_task", { id: "seed-gym", day: "2026-12-20" })).isError).toBe(
+      true,
+    );
+    expect((await call(client, "add_task", { title: "x", projekt: "a/b" })).isError).toBe(true);
     expect(await recordCount()).toBe(before);
   });
 

@@ -237,8 +237,12 @@ const en = {
     exportHelp: "Saves everything on this device as a JSON file.",
   },
   consent: {
-    title: "Allow access to Focus?",
-    intro: (client: string) => `${client} wants to use your Focus tasks.`,
+    title: (app: string) => `Allow access to ${app}?`,
+    intro: (client: string, app: string) => `${client} wants to use your ${app} tasks.`,
+    unnamedApp: "An app",
+    sendsTo: (host: string) =>
+      `After you answer, you are sent to ${host}. Only allow it if you started this connection.`,
+    sending: "Sending your answer",
     can: "It will be able to read your tasks and progress, add and change tasks, and tick them done. It cannot reach anything else.",
     scopes: "Asked for",
     allow: "Allow",
@@ -504,8 +508,12 @@ const ptBR: Strings = {
     exportHelp: "Salva tudo deste aparelho em um arquivo JSON.",
   },
   consent: {
-    title: "Permitir acesso ao Focus?",
-    intro: (client: string) => `${client} quer usar suas tarefas do Focus.`,
+    title: (app: string) => `Permitir acesso ao ${app}?`,
+    intro: (client: string, app: string) => `${client} quer usar suas tarefas do ${app}.`,
+    unnamedApp: "Um app",
+    sendsTo: (host: string) =>
+      `Depois da sua resposta, você vai para ${host}. Só permita se foi você quem iniciou esta conexão.`,
+    sending: "Enviando sua resposta",
     can: "Poderá ler suas tarefas e seu progresso, criar e alterar tarefas e marcá-las como feitas. Não alcança mais nada.",
     scopes: "Pedido",
     allow: "Permitir",

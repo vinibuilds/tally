@@ -87,7 +87,7 @@ const api = async (method, path, body) => {
   return res.json();
 };
 
-// The sync function reads these at run time. Values come from the environment of this command
+// The API functions (sync and MCP) read these at run time. Values come from the environment of this command
 // (kept in Infinitary secrets), are stored encrypted by Vercel and are never printed.
 for (const key of [
   "DATABASE_URL",

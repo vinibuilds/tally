@@ -54,8 +54,9 @@ test("asks before connecting Claude, and sends the owner back with the answer", 
   );
 
   await page.goto("/oauth/consent?authorization_id=abc123");
-  await expect(page.getByText("Claude Code wants to use your Focus tasks.")).toBeVisible();
+  await expect(page.getByText("Claude Code wants to use your Tally tasks.")).toBeVisible();
   await expect(page.getByText("openid email")).toBeVisible();
+  await expect(page.getByText("you are sent to claude.ai.")).toBeVisible();
   await page.getByRole("button", { name: "Allow", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:4173/back?code=granted");
   expect(decisions).toEqual([{ action: "approve" }]);
@@ -100,4 +101,33 @@ test("offers sign-in when nobody is signed in", async ({ page }) => {
   await page.goto("/oauth/consent?authorization_id=abc123");
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Allow", exact: true })).toHaveCount(0);
+});
+
+test("a request that cannot be read can be tried again", async ({ page }, testInfo) => {
+  await signedIn(page, ownerOf(testInfo.repeatEachIndex));
+  let calls = 0;
+  await page.route(AUTH, (route) =>
+    ++calls === 1
+      ? route.fulfill({ status: 500, json: { error: "down" } })
+      : route.fulfill({ json: DETAILS }),
+  );
+  await page.goto("/oauth/consent?authorization_id=abc123");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Claude Code wants to use your Tally tasks.")).toBeVisible();
+});
+
+test("while the answer is on its way the buttons are off and a status shows", async ({
+  page,
+}, testInfo) => {
+  await signedIn(page, ownerOf(testInfo.repeatEachIndex));
+  await page.route(AUTH, (route) => route.fulfill({ json: DETAILS }));
+  await page.route(`${AUTH}/consent`, async (route) => {
+    await new Promise((ok) => setTimeout(ok, 800));
+    return route.fulfill({ status: 500, json: { error: "down" } });
+  });
+  await page.goto("/oauth/consent?authorization_id=abc123");
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Sending your answer");
+  await expect(page.getByRole("button", { name: "Allow", exact: true })).toBeDisabled();
+  await expect(page.getByRole("alert")).toBeVisible();
 });

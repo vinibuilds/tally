@@ -10,7 +10,7 @@ type View =
   | { kind: "signIn" }
   | { kind: "missing" }
   | { kind: "failed" }
-  | { kind: "ask"; client: string; scope: string }
+  | { kind: "ask"; client: string; scope: string; host: string }
   | { kind: "done" };
 
 const clean = (url: string) => {
@@ -29,11 +29,15 @@ export function ConsentPage() {
   const t = dictionaries[(stored ?? DEFAULT_SETTINGS).language];
   const id = new URLSearchParams(window.location.search).get("authorization_id");
   const [view, setView] = useState<View>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [sending, setSending] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt re-runs the request after a retry
   useEffect(() => {
     if (!id) return setView({ kind: "missing" });
     if (!supabase) return setView({ kind: "failed" });
     const client = supabase;
+    setView({ kind: "loading" });
     (async () => {
       const { data: session } = await client.auth.getSession();
       if (!session.session) return setView({ kind: "signIn" });
@@ -42,20 +46,30 @@ export function ConsentPage() {
       if ("redirect_url" in data) return window.location.assign(clean(data.redirect_url));
       setView({
         kind: "ask",
-        client: data.client.name || data.client.uri || "An app",
+        client: data.client.name || data.client.uri || t.consent.unnamedApp,
         scope: data.scope,
+        // The client names itself, so the address it sends the person to is shown beside the name.
+        host: new URL(data.redirect_uri).host,
       });
     })().catch(() => setView({ kind: "failed" }));
-  }, [id]);
+  }, [id, attempt, t.consent.unnamedApp]);
 
   async function decide(allow: boolean) {
-    if (!id || !supabase) return;
-    const result = allow
-      ? await supabase.auth.oauth.approveAuthorization(id, { skipBrowserRedirect: true })
-      : await supabase.auth.oauth.denyAuthorization(id, { skipBrowserRedirect: true });
-    if (result.error || !result.data) return setView({ kind: "failed" });
-    setView({ kind: "done" });
-    window.location.assign(clean(result.data.redirect_url));
+    if (!id || !supabase || sending) return;
+    setSending(true);
+    try {
+      const result = allow
+        ? await supabase.auth.oauth.approveAuthorization(id, { skipBrowserRedirect: true })
+        : await supabase.auth.oauth.denyAuthorization(id, { skipBrowserRedirect: true });
+      if (result.error || !result.data) throw new Error("not answered");
+      const next = clean(result.data.redirect_url);
+      setView({ kind: "done" });
+      window.location.assign(next);
+    } catch {
+      setView({ kind: "failed" });
+    } finally {
+      setSending(false);
+    }
   }
 
   const signIn = (provider: "google" | "github") =>
@@ -64,10 +78,23 @@ export function ConsentPage() {
   const button = "min-h-12 rounded-xl px-6 font-semibold";
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 p-6">
-      <h1 className="text-2xl font-bold">{t.consent.title}</h1>
+      <h1 className="text-2xl font-bold">{t.consent.title(t.appName)}</h1>
       {view.kind === "loading" && <p role="status">{t.consent.loading}</p>}
       {view.kind === "missing" && <p>{t.consent.missing}</p>}
-      {view.kind === "failed" && <p role="alert">{t.consent.failed}</p>}
+      {view.kind === "failed" && (
+        <>
+          <p role="alert">{t.consent.failed}</p>
+          <div>
+            <button
+              type="button"
+              className={`${button} border border-line bg-surface`}
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              {t.error.retry}
+            </button>
+          </div>
+        </>
+      )}
       {view.kind === "done" && <p role="status">{t.consent.done}</p>}
       {view.kind === "signIn" && (
         <>
@@ -92,8 +119,10 @@ export function ConsentPage() {
       )}
       {view.kind === "ask" && (
         <>
-          <p>{t.consent.intro(view.client)}</p>
+          <p>{t.consent.intro(view.client, t.appName)}</p>
           <p className="text-sm text-muted">{t.consent.can}</p>
+          <p className="text-sm font-medium">{t.consent.sendsTo(view.host)}</p>
+          {sending && <p role="status">{t.consent.sending}</p>}
           {view.scope && (
             <p className="text-sm text-muted">
               {t.consent.scopes}: <span className="font-mono">{view.scope}</span>
@@ -103,6 +132,7 @@ export function ConsentPage() {
             <button
               type="button"
               className={`${button} bg-accent text-on-accent`}
+              disabled={sending}
               onClick={() => decide(true)}
             >
               {t.consent.allow}
@@ -110,6 +140,7 @@ export function ConsentPage() {
             <button
               type="button"
               className={`${button} border border-line bg-surface`}
+              disabled={sending}
               onClick={() => decide(false)}
             >
               {t.consent.deny}
