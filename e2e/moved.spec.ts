@@ -4,6 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 // with tasks and no account is offered sign-in so its list uploads first; a device with nothing, or
 // one signed in with nothing waiting, goes straight to the new address.
 const OLD = "https://focus-eta-one.vercel.app";
+const PORT = process.env.E2E_PORT ?? "4173";
 const NEW = "https://tallymarks.vercel.app/";
 
 // vercel.app is on the browsers' HSTS preload list, so the old address cannot be mapped to the plain
@@ -17,7 +18,7 @@ test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 async function stubNewAddress(page: Page) {
   await page.route(`${OLD}/**`, async (route) => {
     const { pathname, search } = new URL(route.request().url());
-    const response = await route.fetch({ url: `http://localhost:4173${pathname}${search}` });
+    const response = await route.fetch({ url: `http://localhost:${PORT}${pathname}${search}` });
     await route.fulfill({ response });
   });
   await page.route("https://tallymarks.vercel.app/**", (route) =>
