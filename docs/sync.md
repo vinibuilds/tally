@@ -57,7 +57,7 @@ The crew does this; the owner only signs in to Supabase, GitHub and Google and c
    The table lives in the `focus` schema, which the public Data API does not expose.
 2. Enable the Google and GitHub providers with OAuth apps whose callback is
    `https://<project>.supabase.co/auth/v1/callback` (made in the task browser after a sign-in handoff),
-   add the Tally site URL under URL Configuration, and `https://tallymarks.vercel.app/**` to its redirect list (the consent page follows the site URL) (Site URL `https://tallymarks.vercel.app`; keep the old address, `https://focus-eta-one.vercel.app`, in the redirect list for as long as the moved page serves), and switch sign-ups off once the owner is in.
+   set the Site URL and redirect list under URL Configuration (see "The address" below), and switch sign-ups off once the owner is in.
 3. Deploy with these in the environment, kept in Infinitary secrets and never printed:
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public, baked into the build; the deploy stops without them),
    and for the function `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address, with no `sslmode` or `sslrootcert` parameter: they would replace the pinned CA),
@@ -81,9 +81,19 @@ the build shows a small "Tally moved" page on the old host (`OLD_HOSTS`, `src/co
   and a link to go without signing in (that list then stays on the old address);
 - a signed-in device leaves once nothing waits to upload, and says so with Try again if the upload fails.
 
-After the move, sign in again at the new address: the session does not cross either. Address checklist: Supabase Site URL
-and redirect URLs (new address added, old kept), the Google and GitHub OAuth apps (their callback is the Supabase project's,
-so only the Supabase list changes), `FOCUS_SITE_URL`, `FOCUS_URL` in `extension/newtab.js`, and the Claude connector's address.
+After the move, sign in again at the new address: the session does not cross either. Address checklist, in this order:
+
+1. Supabase, URL Configuration: set the Site URL to `https://tallymarks.vercel.app` and add `https://tallymarks.vercel.app/**` to the
+   redirect list (the consent page follows the Site URL). **Add** the bare origin `https://focus-eta-one.vercel.app` too: the
+   moved page signs in with `redirectTo: window.location.origin`, Supabase accepts only the Site URL's own host without an entry,
+   and a `/**` entry does not match a bare origin. Without it that sign-in lands on the new address without its PKCE verifier
+   and the list stays on the old one.
+2. Deploy. `FOCUS_SITE_URL` stays unset (remove it if set): it pins the MCP resource to one address, so the old host's
+   `/api/mcp` would advertise the new one and MCP clients registered at the old address would refuse it. Both hosts serve the
+   same function, so no Claude connector needs re-adding.
+3. `FOCUS_URL` in `extension/newtab.js`. The Google and GitHub OAuth apps keep the Supabase project's own callback, so they do not change.
+
+Do the move when no Claude consent sign-in is in flight: it would land on the moved page and lose its authorization id.
 
 ## Tests
 
