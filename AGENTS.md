@@ -1,7 +1,7 @@
 # Focus
 
 A personal, offline-first PWA that shows what to do today and what to do first. Mobile first,
-minimalist. Data stays on the device in IndexedDB (Dexie); there is no server yet.
+minimalist. Data lives on the device in IndexedDB (Dexie) and syncs to Supabase once signed in.
 
 ## Stack
 
@@ -23,10 +23,11 @@ Hosted as a static site on Vercel (Hobby plan) at https://focus-eta-one.vercel.a
 it as a Vercel prebuilt output (`scripts/deploy.mjs`) and prints the production URL. The token lives in
 Infinitary secrets, never in the repo. `pnpm check:live <url>` proves a deployment in headless Chromium:
 it loads, the manifest is installable, the service worker controls the page and the app renders offline.
-No data leaves the device.
+Sync: see `docs/sync.md`; nothing leaves the device until the owner signs in.
 
 ## Layout
 
+- `src/server`, `api/`, `supabase/`: the sync API (Vercel function) and its Postgres schema.
 - `src/lib`: pure domain logic and storage. `day.ts` (4 AM day boundary), `recurrence.ts`,
   `order.ts` (temporary order), `seed.ts`, `repo.ts` (writes), `db.ts`, `strings.ts`.
 - `extension/`: the new-tab browser extension (see README). `scripts/`: deploy, icons, packing.

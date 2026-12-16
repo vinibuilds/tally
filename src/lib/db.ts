@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import type { Change } from "./sync-core";
 import type { Completion, Settings, Task } from "./types";
 
 export interface Meta {
@@ -6,11 +7,15 @@ export interface Meta {
   value: string;
 }
 
+/** A local write not yet confirmed by the server. */
+export type OutboxRow = Change & { seq?: number };
+
 export type FocusDb = Dexie & {
   tasks: EntityTable<Task, "id">;
   completions: EntityTable<Completion, "id">;
   settings: EntityTable<Settings, "id">;
   meta: EntityTable<Meta, "key">;
+  outbox: EntityTable<OutboxRow, "seq">;
 };
 
 export function createDb(name = "focus"): FocusDb {
@@ -21,6 +26,7 @@ export function createDb(name = "focus"): FocusDb {
     settings: "id",
     meta: "key",
   });
+  db.version(2).stores({ outbox: "++seq" });
   return db;
 }
 

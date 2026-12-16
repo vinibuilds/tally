@@ -42,6 +42,7 @@ writeFileSync(
     ],
   }),
 );
+run("node", ["scripts/build-api.mjs"]);
 // Vercel needs a linked project to accept a prebuilt upload; link creates "focus" on first run.
 mkdirSync(".vercel", { recursive: true });
 run("pnpm", [
@@ -54,14 +55,6 @@ run("pnpm", [
   "--token",
   process.env.VERCEL_TOKEN,
 ]);
-const url = run(
-  "pnpm",
-  ["dlx", VERCEL, "deploy", "--prebuilt", "--prod", "--yes", "--token", process.env.VERCEL_TOKEN],
-  true,
-).trim();
-// New Vercel projects put deployments behind Vercel sign-in, which blocks a phone install.
-// Focus is a static site with no server data, so the project is made public and its stable
-// production address (not the per-deploy one) is printed.
 const { projectId, orgId } = JSON.parse(readFileSync(".vercel/project.json", "utf8"));
 const api = async (method, path, body) => {
   const res = await fetch(
@@ -78,6 +71,29 @@ const api = async (method, path, body) => {
   if (!res.ok) throw new Error(`${method} ${path}: ${res.status}`);
   return res.json();
 };
+
+// The sync function reads these at run time. Values come from the environment of this command
+// (kept in Infinitary secrets), are stored encrypted by Vercel and are never printed.
+for (const key of ["DATABASE_URL", "SUPABASE_URL", "SUPABASE_JWT_SECRET", "FOCUS_ALLOWED_EMAILS"]) {
+  const value = process.env[key];
+  if (!value) continue;
+  await api("POST", `/v10/projects/${projectId}/env?upsert=true`, {
+    key,
+    value,
+    type: "encrypted",
+    target: ["production"],
+  });
+  console.log(`Set ${key} on the Vercel project`);
+}
+
+const url = run(
+  "pnpm",
+  ["dlx", VERCEL, "deploy", "--prebuilt", "--prod", "--yes", "--token", process.env.VERCEL_TOKEN],
+  true,
+).trim();
+// New Vercel projects put deployments behind Vercel sign-in, which blocks a phone install.
+// The sync API checks a Supabase sign-in on every request, so the project is made public and its
+// stable production address (not the per-deploy one) is printed.
 await api("PATCH", `/v9/projects/${projectId}`, { ssoProtection: null });
 const project = await api("GET", `/v9/projects/${projectId}`);
 const aliases = project.targets?.production?.alias ?? [];

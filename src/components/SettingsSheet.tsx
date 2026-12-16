@@ -1,6 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { db } from "../lib/db";
+import { saveSettings } from "../lib/repo";
+import { exportData } from "../lib/sync";
 import type { Language, Settings } from "../lib/types";
+import type { SyncState } from "../lib/useSync";
 import { useStrings } from "../strings-context";
 import { Chip } from "./ui";
 
@@ -10,13 +13,26 @@ export function SettingsSheet({
   open,
   onOpenChange,
   settings,
+  sync,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   settings: Settings;
+  sync: SyncState;
 }) {
   const t = useStrings();
-  const save = (patch: Partial<Settings>) => db.settings.put({ ...settings, ...patch });
+  const save = (patch: Partial<Settings>) => saveSettings(settings, patch);
+  const download = async () => {
+    const data = await exportData(db);
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `focus-export-${data.exportedAt.slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const time = (value: string, on: (v: string) => void, id: string, text: string) => (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm text-muted">
@@ -78,6 +94,31 @@ export function SettingsSheet({
               </Chip>
             ))}
           </fieldset>
+          <section className="flex flex-col gap-2" aria-labelledby="account-h">
+            <h3 id="account-h" className="text-sm font-medium">
+              {t.settings.account}
+            </h3>
+            {!sync.available && <p className="text-sm text-muted">{t.settings.notConfigured}</p>}
+            {sync.available && sync.email === null && (
+              <>
+                <p className="text-sm text-muted">{t.settings.accountHelp}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Chip onClick={() => sync.signIn("google")}>{t.settings.signInGoogle}</Chip>
+                  <Chip onClick={() => sync.signIn("github")}>{t.settings.signInGithub}</Chip>
+                </div>
+              </>
+            )}
+            {sync.email !== null && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm">{t.settings.signedInAs(sync.email)}</p>
+                <Chip onClick={sync.signOut}>{t.settings.signOut}</Chip>
+              </div>
+            )}
+          </section>
+          <section className="flex flex-col gap-2">
+            <Chip onClick={download}>{t.settings.export}</Chip>
+            <p className="text-xs text-muted">{t.settings.exportHelp}</p>
+          </section>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

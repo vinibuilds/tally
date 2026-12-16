@@ -11,6 +11,7 @@ import { db } from "./lib/db";
 import { ensureSeed } from "./lib/seed";
 import { dictionaries, localeOf } from "./lib/strings";
 import { DEFAULT_SETTINGS } from "./lib/types";
+import { useSync } from "./lib/useSync";
 import { StringsContext } from "./strings-context";
 
 type Tab = "today" | "areas" | "progress";
@@ -27,6 +28,7 @@ export function App() {
     );
   }, [attempt]);
 
+  const sync = useSync();
   const tasks = useLiveQuery(() => db.tasks.toArray(), [], []);
   const completions = useLiveQuery(() => db.completions.toArray(), [], []);
   const stored = useLiveQuery(() => db.settings.get("main"), []);
@@ -102,7 +104,23 @@ export function App() {
           <header className="flex items-center justify-between px-5 pt-5 pb-3">
             <div>
               <h1 className="text-2xl font-bold">{t.appName}</h1>
-              <p className="text-xs text-muted">{t.status.saved}</p>
+              <p className="text-xs text-muted" role="status" data-sync={sync.status}>
+                {sync.status === "synced" && t.status.synced}
+                {sync.status === "saved" && t.status.saved}
+                {sync.status === "pending" && t.status.pending}
+                {sync.status === "failed" && (
+                  <>
+                    {t.status.failed}{" "}
+                    <button
+                      type="button"
+                      className="min-h-11 font-medium text-accent underline"
+                      onClick={sync.retry}
+                    >
+                      {t.status.retry}
+                    </button>
+                  </>
+                )}
+              </p>
             </div>
             <button
               type="button"
@@ -187,7 +205,12 @@ export function App() {
             settings={settings}
             tasks={tasks}
           />
-          <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} />
+          <SettingsSheet
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            settings={settings}
+            sync={sync}
+          />
         </div>
       </ToastProvider>
     </StringsContext.Provider>

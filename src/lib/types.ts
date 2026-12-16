@@ -56,6 +56,8 @@ export interface Settings {
   peakEnd: string;
   language: Language;
   categoryAreas: Record<CategoryId, Area>;
+  /** When the settings last changed; a never-edited default has none and loses to any edit. */
+  updatedAt?: number;
 }
 
 export const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
