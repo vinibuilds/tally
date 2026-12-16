@@ -10,6 +10,9 @@ const NEW = "https://tallymarks.vercel.app/";
 // http preview server; its requests are fetched from the preview instead. No service worker runs there.
 test.use({ serviceWorkers: "block" });
 
+// A page left on screen keeps fetching while the test ends; without this a handler answers a closed request and fails the test.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 // The new address is a live site; the browser is only shown arriving there.
 async function stubNewAddress(page: Page) {
   await page.route(`${OLD}/**`, async (route) => {
