@@ -60,7 +60,11 @@ Replaces decisions 5 and 7. The feeling comes from the name: a tally is a count 
   a tapped day shows its tally marks. Untracked days stay hollow (decision 13).
 - **Voice.** Count, don't judge: "Skipped last time", never "lost" or "you broke". pt-BR keeps the
   same keys in natural phrasing ("Placar de hoje").
-- **Icons.** App and extension icons are one bundle of five in Gruvbox ink on the night background.
+- **Icons.** One design, the favicon `public/icon.svg`: a bundle of five in Gruvbox ink on the night
+  background, in a rounded square. `pnpm icons` draws every PNG from its paths: the 192 and 512 icons
+  and the extension icon keep its clear corners; the maskable icons and the 180 px apple-touch-icon
+  fill the square, since launchers mask them and iPhone paints clear pixels black. The marks reach
+  36% of the width from the centre, inside the 40% safe zone, so no mask cuts them.
 - Paper-and-ink, buddy and plain were not picked and are not built.
 
 ## Progress tab
