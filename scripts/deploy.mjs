@@ -20,6 +20,16 @@ function run(cmd, args, capture = false) {
   return r.stdout;
 }
 
+// Without these the build ships with no sign-in, which would silently remove sync from the live app.
+for (const key of ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"]) {
+  if (!process.env[key]) {
+    console.error(
+      `${key} is not set. See docs/sync.md, step 3: a deploy needs it so sign-in stays in the app.`,
+    );
+    process.exit(1);
+  }
+}
+
 run("pnpm", ["build"]);
 
 // The service worker and manifest must revalidate on every visit so a new build reaches installed phones.

@@ -15,5 +15,13 @@
     "verbatimModuleSyntax": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["src", "tests", "e2e", "scripts/*.ts", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "api",
+    "tests",
+    "e2e",
+    "scripts/*.ts",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
 }

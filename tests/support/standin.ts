@@ -28,10 +28,12 @@ export interface StandIn {
 }
 
 /** A real Postgres (PGlite) holding the real migration, so row-level security is the real policy. */
-export async function createStandIn(allowedEmails: string[] = []): Promise<StandIn> {
+export async function createStandIn(): Promise<StandIn> {
   const pg = new PGlite();
   await pg.exec(SUPABASE_SHIM);
   await pg.exec(readFileSync("supabase/migrations/0001_focus_sync.sql", "utf8"));
+  // Every account signed up through the stand-in is on the allow list, like the owner's address in production.
+  const allowedEmails: string[] = [];
   const store: Store = { transaction: (fn) => pg.transaction((tx) => fn(tx)) };
   const tokenFor = (id: string, email: string, ttlSeconds = 3600) =>
     new SignJWT({ role: "authenticated", email })
@@ -49,6 +51,7 @@ export async function createStandIn(allowedEmails: string[] = []): Promise<Stand
     async signUp(email) {
       const id = crypto.randomUUID();
       await pg.query("insert into auth.users (id) values ($1)", [id]);
+      allowedEmails.push(email.toLowerCase());
       return { id, token: await tokenFor(id, email) };
     },
   };

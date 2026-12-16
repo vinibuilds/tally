@@ -1,7 +1,9 @@
 import type { FocusDb, OutboxRow } from "./db";
+import { SEED_TASKS } from "./seed";
 import {
   beats,
   type Change,
+  type Fields,
   flatten,
   type Kind,
   MAX_CHANGES,
@@ -9,19 +11,34 @@ import {
   type SyncResponse,
   unflatten,
 } from "./sync-core";
-import type { Completion, Settings, Task } from "./types";
+import { type Completion, DEFAULT_SETTINGS, type Settings, type Task } from "./types";
 
 export type SyncTransport = (request: SyncRequest) => Promise<SyncResponse>;
 
 const cursorKey = (userId: string) => `syncCursor:${userId}`;
 
-/** The moment a local record was last written, used to stamp its fields on the first upload. */
-function stamp(kind: Kind, record: Task | Completion | Settings): number {
+/**
+ * The changes that upload a local record for the first time, one per distinct timestamp. A field still
+ * holding its starting value (the seed task's, or the default setting) is stamped with the starting
+ * time, so another device's real edit to it always wins; fields changed here get this device's edit time.
+ */
+function firstUpload(kind: Kind, record: Task | Completion | Settings): Change[] {
+  const fields = flatten(record);
   if (kind === "completion") {
     const c = record as Completion;
-    return Math.max(c.doneAt, c.undoneAt ?? 0);
+    return [{ kind, id: c.id, fields, t: Math.max(c.doneAt, c.undoneAt ?? 0) }];
   }
-  return (record as Task | Settings).updatedAt ?? 0;
+  const start = kind === "task" ? SEED_TASKS.find((t) => t.id === record.id) : DEFAULT_SETTINGS;
+  const baseline = start ? flatten(start) : {};
+  const startT = kind === "task" ? (start?.updatedAt ?? 0) : 0;
+  const editT = (record as Task | Settings).updatedAt ?? 1;
+  const byTime = new Map<number, Fields>();
+  for (const [field, value] of Object.entries(fields)) {
+    const untouched = start && JSON.stringify(value) === JSON.stringify(baseline[field]);
+    const t = untouched ? startT : editT;
+    byTime.set(t, { ...byTime.get(t), [field]: value });
+  }
+  return [...byTime].map(([t, f]) => ({ kind, id: record.id, fields: f, t }));
 }
 
 /**
@@ -38,13 +55,11 @@ export async function queueFirstUpload(db: FocusDb, userId: string): Promise<boo
     db.outbox,
     async () => {
       if ((await db.meta.get("syncUser"))?.value === userId) return false;
-      const rows: OutboxRow[] = [];
-      for (const r of await db.tasks.toArray())
-        rows.push({ kind: "task", id: r.id, fields: flatten(r), t: stamp("task", r) });
-      for (const r of await db.completions.toArray())
-        rows.push({ kind: "completion", id: r.id, fields: flatten(r), t: stamp("completion", r) });
-      for (const r of await db.settings.toArray())
-        rows.push({ kind: "settings", id: r.id, fields: flatten(r), t: stamp("settings", r) });
+      const rows: OutboxRow[] = [
+        ...(await db.tasks.toArray()).flatMap((r) => firstUpload("task", r)),
+        ...(await db.completions.toArray()).flatMap((r) => firstUpload("completion", r)),
+        ...(await db.settings.toArray()).flatMap((r) => firstUpload("settings", r)),
+      ];
       await db.outbox.bulkAdd(rows);
       await db.meta.put({ key: "syncUser", value: userId });
       await db.meta.delete(cursorKey(userId));

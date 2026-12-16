@@ -32,19 +32,29 @@ offline or while changes are queued. A failed attempt says so in plain words wit
   JWKS). `FOCUS_ALLOWED_EMAILS` (comma separated) restricts it to the owner. Also turn off
   "Allow new users to sign up" in Supabase once the owner has signed in.
 
-## One-time setup (needs the owner's accounts)
+## Live setup (crew work, after merge)
 
-1. Create a Supabase project. Run `supabase/migrations/0001_focus_sync.sql` in its SQL editor.
-2. Supabase, Authentication, Providers: enable Google and GitHub with OAuth apps whose callback is
-   `https://<project>.supabase.co/auth/v1/callback`. Add the Focus site URL under URL Configuration.
-3. Build and deploy with these in the environment (keep them in Infinitary secrets):
-   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public, baked into the build) and, for the function,
-   `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address), `FOCUS_ALLOWED_EMAILS` and, for a
-   project that still uses the shared JWT secret, `SUPABASE_JWT_SECRET`.
-   `pnpm deploy:vercel` bundles `api/sync.ts`, uploads the function variables and deploys.
+The crew does this; the owner only signs in to Supabase, GitHub and Google and consents to use them.
+
+1. Create the Supabase project and run `supabase/migrations/0001_focus_sync.sql` (Management API and SQL).
+   The table lives in the `focus` schema, which the public Data API does not expose.
+2. Enable the Google and GitHub providers with OAuth apps whose callback is
+   `https://<project>.supabase.co/auth/v1/callback` (made in the task browser after a sign-in handoff),
+   add the Focus site URL under URL Configuration, and switch sign-ups off once the owner is in.
+3. Deploy with these in the environment, kept in Infinitary secrets and never printed:
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public, baked into the build; the deploy stops without them),
+   and for the function `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address),
+   `FOCUS_ALLOWED_EMAILS` (the function refuses every account while it is empty) and, for a project that
+   still uses the shared JWT secret, `SUPABASE_JWT_SECRET`. `pnpm deploy:vercel` bundles `api/sync.ts`,
+   uploads the function variables and deploys.
+4. Live proof: sign in on the deployed site, and again from the installed home-screen app on the phone,
+   where an OAuth redirect out of a standalone web app is the likeliest thing to break.
+
+The database connection verifies Supabase's root certificate (`src/server/supabase-ca.ts`); if a project
+uses a newer CA, replace it there.
 
 ## Tests
 
 No Docker means no local Supabase, so tests run the real migration on PGlite (Postgres in WASM) with
-a small shim for `auth.users`, `auth.uid()` and the `authenticated` role (`tests/support/standin.ts`).
+a small shim for `auth.users`, `auth.uid()` and the `anon` and `authenticated` roles (`tests/support/standin.ts`).
 Not covered by the stand-in: Supabase's own sign-in service and the Google or GitHub round trip.

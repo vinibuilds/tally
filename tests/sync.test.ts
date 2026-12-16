@@ -52,7 +52,7 @@ const rowCount = async (kind: string, userId: string) =>
   Number(
     (
       await server.pg.query<{ n: string }>(
-        "select count(*) n from focus_records where kind = $1 and user_id = $2",
+        "select count(*) n from focus.records where kind = $1 and user_id = $2",
         [kind, userId],
       )
     ).rows[0]?.n,
@@ -116,6 +116,42 @@ describe("first sign-in upload", () => {
   });
 });
 
+// Intent (FOCU-2 sync): "tasks and settings merge last-write-wins per field", also when two devices
+// were both used before either signed in and each still holds its own copy of the seed.
+describe("two devices both used before signing in", () => {
+  async function bothUsedFirst(firstToSignIn: "phone" | "laptop") {
+    const user = await server.signUp(`${firstToSignIn}-${++n}@example.com`);
+    const phone = device(user);
+    const laptop = device(user);
+    await ensureSeed(phone.db);
+    await ensureSeed(laptop.db);
+    // The phone edits first; the laptop's seed copy is older but is uploaded later or earlier.
+    await updateTask("seed-gym", { cue: "after coffee", minutes: 45 }, phone.db);
+    await saveSettings(DEFAULT_SETTINGS, { peakStart: "08:00" }, phone.db);
+    await new Promise((r) => setTimeout(r, 5));
+    await updateTask("seed-gym", { importance: 3 }, laptop.db);
+    await removeTask("seed-instagram", laptop.db);
+    await saveSettings(DEFAULT_SETTINGS, { language: "pt-BR" }, laptop.db);
+    const order = firstToSignIn === "phone" ? [phone, laptop, phone] : [laptop, phone, laptop];
+    for (const d of order) await d.sync();
+    return { phone, laptop };
+  }
+
+  for (const first of ["phone", "laptop"] as const) {
+    it(`keeps every edit when the ${first} signs in first`, async () => {
+      const { phone, laptop } = await bothUsedFirst(first);
+      expect(await dump(phone.db)).toEqual(await dump(laptop.db));
+      const gym = await phone.db.tasks.get("seed-gym");
+      expect(gym).toMatchObject({ cue: "after coffee", minutes: 45, importance: 3 });
+      expect((await phone.db.tasks.get("seed-instagram"))?.deletedAt).not.toBeNull();
+      expect(await phone.db.settings.get("main")).toMatchObject({
+        peakStart: "08:00",
+        language: "pt-BR",
+      });
+    });
+  }
+});
+
 // Intent (FOCU-2 sync): two devices edit offline and both sync with nothing lost.
 describe("two devices edit offline", () => {
   it("merges fields, keeps every completion and new task, and converges", async () => {
@@ -140,6 +176,7 @@ describe("two devices edit offline", () => {
     const lt = await tick("seed-instagram", "2026-12-16", laptop.db);
     await untick(lt, laptop.db);
     await removeTask("seed-jiujitsu", phone.db);
+    await updateTask("seed-jiujitsu", { minutes: 120 }, laptop.db); // an edit racing the delete
     await saveSettings(DEFAULT_SETTINGS, { peakStart: "08:00" }, phone.db);
     await moveCategory("gym", "work", laptop.db);
 
@@ -154,6 +191,7 @@ describe("two devices edit offline", () => {
     expect(gym).toMatchObject({ title: "Gym (legs)", time: "07:00", minutes: 45, importance: 3 });
     expect(a.tasks.find((t) => t.id === "seed-instagram")?.cue).toBe("laptop cue");
     expect(a.tasks.map((t) => t.id)).toEqual(expect.arrayContaining([p.id, l.id]));
+    expect(a.tasks.find((t) => t.id === "seed-jiujitsu")).toMatchObject({ minutes: 120 });
     expect(a.tasks.find((t) => t.id === "seed-jiujitsu")?.deletedAt).not.toBeNull();
     // Both devices' ticks survive; the laptop's was unticked and stays so.
     const today = a.completions.filter((c) => c.day === "2026-12-16");
@@ -164,7 +202,7 @@ describe("two devices edit offline", () => {
     expect(a.settings[0]?.categoryAreas.gym).toBe("work");
 
     const stored = await server.pg.query(
-      "select count(*) n from focus_records where user_id = $1",
+      "select count(*) n from focus.records where user_id = $1",
       [user.id],
     );
     expect(Number((stored.rows[0] as { n: string }).n)).toBe(
@@ -278,14 +316,14 @@ describe("who can read and write", () => {
       await sql.query("select set_config('request.jwt.claims', $1, true)", [
         JSON.stringify({ sub: a.id }),
       ]);
-      await sql.query("insert into focus_records (kind, id) values ('task', 'mine')");
+      await sql.query("insert into focus.records (kind, id) values ('task', 'mine')");
     });
     const seen = await server.store.transaction(async (sql) => {
       await sql.query("set local role authenticated");
       await sql.query("select set_config('request.jwt.claims', $1, true)", [
         JSON.stringify({ sub: b.id }),
       ]);
-      return (await sql.query("select * from focus_records")).rows;
+      return (await sql.query("select * from focus.records")).rows;
     });
     expect(seen).toEqual([]);
     await expect(
@@ -295,11 +333,43 @@ describe("who can read and write", () => {
           JSON.stringify({ sub: b.id }),
         ]);
         await sql.query(
-          "insert into focus_records (user_id, kind, id) values ($1, 'task', 'theft')",
+          "insert into focus.records (user_id, kind, id) values ($1, 'task', 'theft')",
           [a.id],
         );
       }),
     ).rejects.toThrow(/row-level security/);
+  });
+
+  it("refuses every account while no address is allowed", async () => {
+    const u = await server.signUp("nobody@example.com");
+    expect((await call(u.token, undefined, { ...server.auth, allowedEmails: [] })).status).toBe(
+      403,
+    );
+  });
+
+  it("keeps the same value when two writes tie on time, in either arrival order", async () => {
+    const a = await server.signUp("tie-a@example.com");
+    const b = await server.signUp("tie-b@example.com");
+    const write = (title: string) => ({
+      since: 0,
+      changes: [{ kind: "task", id: "t", fields: { title }, t: 500 }],
+    });
+    const title = async (u: { token: string }, order: string[]) => {
+      let last: { records: { data: { title: string } }[] } = { records: [] };
+      for (const t of order) last = await (await call(u.token, write(t))).json();
+      return last.records[0]?.data.title;
+    };
+    expect(await title(a, ["Alpha", "Beta"])).toBe("Beta");
+    expect(await title(b, ["Beta", "Alpha"])).toBe("Beta");
+  });
+
+  it("keeps the table out of reach of the public anon role", async () => {
+    await expect(
+      server.store.transaction(async (sql) => {
+        await sql.query("set local role anon");
+        await sql.query("select * from focus.records");
+      }),
+    ).rejects.toThrow(/permission denied/);
   });
 
   it("rejects malformed bodies", async () => {

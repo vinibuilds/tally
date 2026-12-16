@@ -31,7 +31,8 @@ export function SettingsSheet({
     a.href = url;
     a.download = `focus-export-${data.exportedAt.slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    // iPhone Safari fetches the file only after its download prompt is confirmed.
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
   };
   const time = (value: string, on: (v: string) => void, id: string, text: string) => (
     <div className="flex flex-col gap-1">

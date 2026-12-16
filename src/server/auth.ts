@@ -6,7 +6,7 @@ export interface AuthConfig {
   /** Newer projects publish public keys; this is `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`. */
   jwksUrl?: string;
   issuer?: string;
-  /** Lower-case addresses allowed in. Empty means any signed-in user, which is only safe while sign-ups are off. */
+  /** Lower-case addresses allowed in. Empty refuses everyone: Supabase leaves sign-ups on by default. */
   allowedEmails: string[];
 }
 
@@ -61,10 +61,8 @@ export async function verifyBearer(
   }
   if (payload.role !== "authenticated" || !payload.sub || !UUID.test(payload.sub))
     throw new AuthError(401, "not a signed-in user");
-  if (config.allowedEmails.length) {
-    const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
-    if (!config.allowedEmails.includes(email))
-      throw new AuthError(403, "this account is not allowed");
-  }
+  const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
+  if (!config.allowedEmails.includes(email))
+    throw new AuthError(403, "this account is not allowed");
   return payload as JWTPayload & { sub: string };
 }

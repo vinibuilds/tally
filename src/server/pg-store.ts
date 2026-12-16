@@ -1,10 +1,14 @@
 import pg from "pg";
 import type { Store } from "./handler";
+import { SUPABASE_CA } from "./supabase-ca";
 
 /** Production store: Supabase's pooled Postgres address, one transaction per request. */
 export function pgStore(connectionString: string): Store {
-  // Supabase's pooler presents its own certificate chain, which node does not trust by default; the address is private to this function.
-  const pool = new pg.Pool({ connectionString, max: 3, ssl: { rejectUnauthorized: false } });
+  const pool = new pg.Pool({
+    connectionString,
+    max: 3,
+    ssl: { ca: SUPABASE_CA, rejectUnauthorized: true },
+  });
   return {
     async transaction(fn) {
       const client = await pool.connect();

@@ -20,7 +20,7 @@ The site is a static build plus one sync function, hosted on Vercel's free Hobby
 Live: https://focus-eta-one.vercel.app
 
 ```
-VERCEL_TOKEN=<token> pnpm deploy:vercel
+VERCEL_TOKEN=<token> VITE_SUPABASE_URL=<url> VITE_SUPABASE_ANON_KEY=<key> pnpm deploy:vercel
 ```
 
 Create the token at https://vercel.com/account/tokens. The first run creates the `focus` project

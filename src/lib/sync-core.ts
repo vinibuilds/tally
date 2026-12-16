@@ -99,3 +99,15 @@ export function mergeChange(current: SyncedRecord | undefined, change: Change): 
   }
   return { kind: change.kind, id: change.id, data, clock };
 }
+
+const stable = (v: unknown): string =>
+  JSON.stringify(v, (_k, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)))
+      : x,
+  );
+
+/** Same fields, values and times, whatever order the keys are in (Postgres jsonb reorders them). */
+export function sameRecord(a: SyncedRecord, b: SyncedRecord): boolean {
+  return stable(a.data) === stable(b.data) && stable(a.clock) === stable(b.clock);
+}

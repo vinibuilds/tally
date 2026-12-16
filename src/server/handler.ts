@@ -6,6 +6,7 @@ import {
   type SyncedRecord,
   type SyncRequest,
   type SyncResponse,
+  sameRecord,
 } from "../lib/sync-core";
 import { type AuthConfig, AuthError, verifyBearer } from "./auth";
 
@@ -63,7 +64,7 @@ export async function applySync(
     await actAs(sql, claims);
     for (const change of request.changes) {
       const { rows } = await sql.query(
-        "select data, clock from focus_records where kind = $1 and id = $2 for update",
+        "select data, clock from focus.records where kind = $1 and id = $2 for update",
         [change.kind, change.id],
       );
       const row = rows[0];
@@ -71,17 +72,17 @@ export async function applySync(
         ? { kind: change.kind, id: change.id, data: row.data as never, clock: row.clock as never }
         : undefined;
       const merged = mergeChange(current, change);
-      // An unchanged record keeps its seq, otherwise two devices would echo each other forever.
-      if (current && JSON.stringify(merged.clock) === JSON.stringify(current.clock)) continue;
+      // A record the write did not change keeps its seq, so devices are not sent it again.
+      if (current && sameRecord(merged, current)) continue;
       await sql.query(
-        `insert into focus_records (kind, id, data, clock) values ($1, $2, $3, $4)
+        `insert into focus.records (kind, id, data, clock) values ($1, $2, $3, $4)
          on conflict (user_id, kind, id)
-         do update set data = excluded.data, clock = excluded.clock, seq = nextval('focus_seq')`,
+         do update set data = excluded.data, clock = excluded.clock, seq = nextval('focus.seq')`,
         [change.kind, change.id, JSON.stringify(merged.data), JSON.stringify(merged.clock)],
       );
     }
     const { rows } = await sql.query(
-      "select kind, id, data, clock, seq from focus_records where seq > $1 order by seq limit $2",
+      "select kind, id, data, clock, seq from focus.records where seq > $1 order by seq limit $2",
       [request.since, PAGE + 1],
     );
     const page = rows.slice(0, PAGE).map((r) => ({
@@ -127,7 +128,9 @@ export async function handleSyncRequest(
   }
   try {
     return json(200, await applySync(deps.store, claims, parsed));
-  } catch {
+  } catch (e) {
+    // The message only: the body holds the person's tasks.
+    console.error("sync failed:", e instanceof Error ? e.message : e);
     return json(500, { error: "sync failed" });
   }
 }

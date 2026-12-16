@@ -56,7 +56,7 @@ export interface Settings {
   peakEnd: string;
   language: Language;
   categoryAreas: Record<CategoryId, Area>;
-  /** When the settings last changed; a never-edited default has none and loses to any edit. */
+  /** When the settings last changed. Absent on a never-edited default, whose fields sync at time 0 and lose to any edit. */
   updatedAt?: number;
 }
 

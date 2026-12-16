@@ -1,28 +1,33 @@
 -- Focus sync: one row per task, completion or settings record, merged field by field.
 -- `data` holds the flattened record, `clock` the time each field was last written (ms since epoch).
-create sequence if not exists focus_seq;
+-- A schema of its own: Supabase's public Data API only exposes `public`, so a signed-up stranger
+-- cannot reach these rows with the public anon key. Only the sync function (which checks the
+-- owner's address) talks to this table.
+create schema if not exists focus;
+grant usage on schema focus to authenticated;
 
-create table if not exists focus_records (
+create sequence if not exists focus.seq;
+
+create table if not exists focus.records (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   kind text not null check (kind in ('task', 'completion', 'settings')),
   id text not null,
   data jsonb not null default '{}'::jsonb,
   clock jsonb not null default '{}'::jsonb,
   -- Rises on every write; devices pull "everything after the last seq I saw".
-  seq bigint not null default nextval('focus_seq'),
+  seq bigint not null default nextval('focus.seq'),
   primary key (user_id, kind, id)
 );
 
-create index if not exists focus_records_user_seq on focus_records (user_id, seq);
+create index if not exists records_user_seq on focus.records (user_id, seq);
 
-alter table focus_records enable row level security;
+alter table focus.records enable row level security;
 
-drop policy if exists focus_records_own on focus_records;
-create policy focus_records_own on focus_records
+drop policy if exists records_own on focus.records;
+create policy records_own on focus.records
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
-revoke all on focus_records from anon;
-grant select, insert, update on focus_records to authenticated;
-grant usage on sequence focus_seq to authenticated;
+grant select, insert, update on focus.records to authenticated;
+grant usage on sequence focus.seq to authenticated;
