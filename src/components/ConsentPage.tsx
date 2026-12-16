@@ -75,10 +75,10 @@ export function ConsentPage() {
   const signIn = (provider: "google" | "github") =>
     supabase?.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.href } });
 
-  const button = "min-h-12 rounded-xl px-6 font-semibold";
+  const button = "min-h-12 rounded-md px-6 font-semibold";
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 p-6">
-      <h1 className="text-2xl font-bold">{t.consent.title(t.appName)}</h1>
+      <h1 className="font-display text-2xl font-bold">{t.consent.title(t.appName)}</h1>
       {view.kind === "loading" && <p role="status">{t.consent.loading}</p>}
       {view.kind === "missing" && <p>{t.consent.missing}</p>}
       {view.kind === "failed" && (
@@ -87,7 +87,7 @@ export function ConsentPage() {
           <div>
             <button
               type="button"
-              className={`${button} border border-line bg-surface`}
+              className={`${button} border-[1.5px] border-line bg-surface`}
               onClick={() => setAttempt((n) => n + 1)}
             >
               {t.error.retry}
@@ -102,14 +102,14 @@ export function ConsentPage() {
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              className={`${button} border border-line bg-surface`}
+              className={`${button} border-[1.5px] border-line bg-surface`}
               onClick={() => signIn("google")}
             >
               {t.settings.signInGoogle}
             </button>
             <button
               type="button"
-              className={`${button} border border-line bg-surface`}
+              className={`${button} border-[1.5px] border-line bg-surface`}
               onClick={() => signIn("github")}
             >
               {t.settings.signInGithub}
@@ -131,7 +131,7 @@ export function ConsentPage() {
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              className={`${button} bg-accent text-on-accent`}
+              className={`${button} bg-strong text-bg`}
               disabled={sending}
               onClick={() => decide(true)}
             >
@@ -139,7 +139,7 @@ export function ConsentPage() {
             </button>
             <button
               type="button"
-              className={`${button} border border-line bg-surface`}
+              className={`${button} border-[1.5px] border-line bg-surface`}
               disabled={sending}
               onClick={() => decide(false)}
             >
