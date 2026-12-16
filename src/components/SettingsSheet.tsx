@@ -50,7 +50,8 @@ export function SettingsSheet({
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-  // Revoking the grant ends Claude's tokens at Supabase, so its next call is refused.
+  // Revoking deletes Supabase's sessions and refresh tokens, but the MCP server checks the access token
+  // locally, so Claude's current one works until it expires (an hour by default).
   const revoke = async () => {
     if (!supabase) return;
     setDisconnect("busy");

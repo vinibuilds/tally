@@ -265,6 +265,12 @@ describe("another account", () => {
         [[log?.id, taskId]],
       );
       expect(rows.rows.filter((r) => r.user_id === first.user.id)).toHaveLength(2);
+      expect(
+        rows.rows
+          .filter((r) => r.user_id === second.id)
+          .map((r) => r.id)
+          .sort(),
+      ).toEqual([log?.id, taskId].sort());
       appLater();
       await first.phone.sync();
       expect((await first.phone.db.tasks.get(taskId))?.deletedAt).toBeNull();

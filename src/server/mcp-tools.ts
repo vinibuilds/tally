@@ -5,7 +5,6 @@ import { dayKey, minutesOfDay } from "../lib/day";
 import { rank } from "../lib/rank";
 import { reasonLine } from "../lib/reason";
 import { activeCompletion, isDueOn } from "../lib/recurrence";
-import { CLAUDE_USE_ID } from "../lib/repo";
 import { daysBetween, habitStats, habitsOf, tallyDays } from "../lib/stats";
 import { dictionaries, type Strings } from "../lib/strings";
 import { changedFields, flatten } from "../lib/sync-core";
@@ -14,6 +13,7 @@ import {
   type Area,
   CATEGORIES,
   type CategoryId,
+  CLAUDE_USE_ID,
   type ClaudeLog,
   type Completion,
   type DayNote,
@@ -217,6 +217,7 @@ function guardWith<A, C extends CallContext>(
   return async (args: A, ctx: C) => {
     try {
       const claims = claimsOf(ctx);
+      // Before the tool, so a failed stamp never reports an already-committed write as an error.
       await touch(tools.store, claims, tools.now().getTime());
       return reply(await run(args, claims, ctx.http?.authInfo?.token ?? ""));
     } catch (e) {

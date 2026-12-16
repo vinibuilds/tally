@@ -5,7 +5,7 @@ import { createStandIn } from "../../tests/support/standin";
 
 export const API_PORT = Number(process.env.E2E_API_PORT ?? 4181);
 
-/** The sync API and the MCP endpoint on a Postgres stand-in (PGlite), reachable from the preview server at /api/sync. */
+/** The sync API and the MCP endpoint on a Postgres stand-in (PGlite), reachable on the API port; the preview server proxies /api/sync to it, and tests call /api/mcp there directly. */
 export default async function globalSetup() {
   const standIn = await createStandIn();
   // One account per repeat of the journey, so a repeat never starts from the previous run's data.

@@ -12,8 +12,6 @@ import {
   type Task,
 } from "./types";
 
-export const CLAUDE_USE_ID = "last-use";
-
 export type TaskDraft = Pick<
   Task,
   | "title"

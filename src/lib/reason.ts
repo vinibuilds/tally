@@ -1,7 +1,7 @@
 import type { Ranked } from "./rank";
 import type { Strings } from "./strings";
 
-/** The one-line reason a task sits where it does, shared by the Today card and the MCP server. */
+/** The one-line reason a task sits where it does; `reasonLine` adds the effort and is what both callers use. */
 export function reasonText({ reason: r }: Ranked, t: Strings): string {
   switch (r.kind) {
     case "fixedTime":

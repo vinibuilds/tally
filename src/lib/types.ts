@@ -31,7 +31,7 @@ export interface Task {
   externalId: string | null;
   project: string | null;
   overrides: Record<string, DayOverride>;
-  /** Set on a task Claude added: the id of the MCP call that wrote it, so Undo can find it. */
+  /** Set on a task Claude added: the id of the MCP call that wrote it. */
   batch?: string;
   createdAt: number;
   updatedAt: number;
@@ -66,6 +66,9 @@ export interface DayNote {
 }
 
 export const MAX_NOTE = 140;
+
+/** Id of the single `claude` record that remembers when Claude last called a tool. */
+export const CLAUDE_USE_ID = "last-use";
 
 /**
  * What one Claude write did, with the old values it overwrote, so Undo can reverse it with the app's own
