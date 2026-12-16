@@ -1,21 +1,23 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
-import { addDays, dayLabel } from "../lib/day";
-import { type OrderReason, type Ranked, rankTemporary } from "../lib/order";
+import { addDays, dayLabel, minutesOfDay } from "../lib/day";
+import { type Ranked, rank } from "../lib/rank";
 import { activeCompletion, isDueOn, isMissed } from "../lib/recurrence";
 import { reTick, tick, untick } from "../lib/repo";
 import { localeOf } from "../lib/strings";
 import type { Area, Completion, Settings, Task } from "../lib/types";
 import { AREAS } from "../lib/types";
 import { useStrings } from "../strings-context";
+import { CuePrompt } from "./CuePrompt";
 import { useToast } from "./Toasts";
 import { CheckIcon, Chip, Ring } from "./ui";
+import { WhySheet } from "./WhySheet";
 
 export interface TodayProps {
   tasks: Task[];
   completions: Completion[];
   settings: Settings;
   today: string;
+  now: Date;
   viewDay: string;
   setViewDay: (d: string) => void;
   onEdit: (t: Task) => void;
@@ -26,6 +28,7 @@ export function TodayTab({
   completions,
   settings,
   today,
+  now,
   viewDay,
   setViewDay,
   onEdit,
@@ -41,10 +44,13 @@ export function TodayTab({
   const doneRows = dayTasks
     .map((task) => ({ task, c: activeCompletion(completions, task.id, viewDay) }))
     .filter((r): r is { task: Task; c: Completion } => r.c !== undefined);
-  const todo = rankTemporary(
-    dayTasks.filter((x) => !activeCompletion(completions, x.id, viewDay)),
-    viewDay,
-  );
+  const todo = rank({
+    tasks: dayTasks.filter((x) => !activeCompletion(completions, x.id, viewDay)),
+    completions,
+    day: viewDay,
+    nowMinutes: isToday ? minutesOfDay(now) : null,
+    settings,
+  });
   const first = todo[0];
   const doneAll = planned.filter((x) => activeCompletion(completions, x.id, viewDay)).length;
 
@@ -58,14 +64,16 @@ export function TodayTab({
     }
   }
 
-  const reasonText = (r: Ranked) =>
-    (
-      ({
-        fixedTime: t.today.reasonFixedTime(r.time ?? ""),
-        dueToday: t.today.reasonDueToday,
-        importance: t.today.reasonImportance,
-      }) satisfies Record<OrderReason, string>
-    )[r.reason];
+  const reasonText = ({ reason: r }: Ranked) =>
+    r.kind === "fixedTime"
+      ? t.today.reason.fixedTime(r.time, r.inMinutes)
+      : r.kind === "dontMissTwice"
+        ? t.today.reason.dontMissTwice(r.streak)
+        : r.kind === "deadlineToday"
+          ? t.today.reason.deadlineToday
+          : r.kind === "scheduledToday"
+            ? t.today.reason.scheduledToday
+            : t.today.reason.value(r.weight, r.minutes);
 
   const loc = localeOf(settings.language);
 
@@ -139,18 +147,9 @@ export function TodayTab({
         </p>
       )}
 
-      <Dialog.Root open={why} onOpenChange={setWhy}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-          <Dialog.Content className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-xl rounded-t-3xl bg-bg p-5 pb-8">
-            <Dialog.Title className="text-lg font-semibold">{t.today.whyTitle}</Dialog.Title>
-            <Dialog.Description className="mt-2 text-muted">{t.today.whyBody}</Dialog.Description>
-            <Dialog.Close className="mt-4 min-h-12 w-full rounded-xl bg-accent font-semibold text-on-accent">
-              OK
-            </Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <WhySheet open={why} onOpenChange={setWhy} />
+
+      {isToday && <CuePrompt tasks={tasks} />}
 
       <section aria-labelledby="todo-h">
         <h3 id="todo-h" className="mb-2 text-sm font-semibold text-muted">
@@ -166,6 +165,7 @@ export function TodayTab({
                 t.today.minutes(r.task.minutes),
                 t.areas[r.task.area],
                 isMissedHere(r.task) ? t.today.missed : null,
+                r.reason.kind === "dontMissTwice" ? t.today.atRisk : null,
               ]}
               onToggle={() => toggle(r.task)}
               onEdit={() => onEdit(r.task)}

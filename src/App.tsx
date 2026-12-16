@@ -133,6 +133,7 @@ export function App() {
                 completions={completions}
                 settings={settings}
                 today={today}
+                now={now}
                 viewDay={shown}
                 setViewDay={setViewDay}
                 onEdit={(task) => setSheet({ kind: "edit", task })}

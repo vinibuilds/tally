@@ -47,3 +47,22 @@ back, add canonical links next to each decision and revise any the references co
     ring) next to the number, and a legend. Screen readers get a list of the same facts.
 15. **Week / Month / Year** switches the history bars (7 days, 4 weeks, 12 months) and the per-area
     split; habit rows always read the last 30 days.
+
+## Do this first: the order
+
+The ladder lives in `src/lib/rank.ts` (pure, tested from the seed); streak numbers come from
+`habitStats` in `src/lib/stats.ts`, the same forgiving streak the Progress tab shows. The first step with anything in it wins:
+
+1. Fixed time starting within 60 minutes, earliest first. A time that already passed stays here
+   until the task is done. Looking at a past day switches every clock rule off.
+2. Don't miss twice: a recurring task missed on its last scheduled day (days before the task
+   existed don't count).
+3. Due today: deadlines today or overdue (earliest first) and today's scheduled routine.
+4. The rest by importance weight (1/2/3) divided by minutes (30 when unset).
+
+Inside steps 2 to 4, during peak hours Study and Work rise; after peak, tasks of 15 minutes or
+less rise (step 3 sorts by deadline before this). Ties go to the shorter task, then the older one.
+A streak survives one missed scheduled day and breaks on two in a row; the app says "at risk",
+never "lost". Each routine is asked once for its cue ("When will you do it?"); a time answer
+sets the task's time, which puts it in step 1 when it is near. Ego depletion is deliberately not
+used (failed a large replication). Sources are listed in the "Why first?" sheet.

@@ -16,11 +16,19 @@ const en = {
     empty: "Nothing here yet.",
     whyFirst: "Why first?",
     whyTitle: "Why this one is first",
-    whyBody:
-      "For now the order is: a fixed time first, then anything due today, then the most important. The full science-based order is coming soon.",
-    reasonFixedTime: (t: string) => `It starts at ${t}`,
-    reasonDueToday: "It is due today",
-    reasonImportance: "It matters most right now",
+    reason: {
+      fixedTime: (time: string, inMinutes: number) =>
+        inMinutes > 0 ? `Starts at ${time}, in ${inMinutes} min` : `Was set for ${time}`,
+      dontMissTwice: (streak: number) =>
+        streak > 0
+          ? `You missed it last time. Doing it today keeps your ${streak}-day streak going`
+          : "You missed it last time. Doing it today starts a fresh run",
+      deadlineToday: "Due today",
+      scheduledToday: "Planned for today",
+      value: (weight: number, minutes: number) =>
+        `${["", "Low", "Normal", "High"][weight]} importance for ${minutes} min of effort`,
+    },
+    atRisk: "Streak at risk",
     today: "Today",
     yesterday: "Yesterday",
     missed: "Missed",
@@ -28,6 +36,73 @@ const en = {
     tick: (title: string) => `Mark "${title}" as done`,
     untick: (title: string) => `Mark "${title}" as not done`,
     minutes: (m: number) => `${m} min`,
+  },
+  why: {
+    intro:
+      "Focus puts one thing first. It walks down four steps and takes the first step that has something in it.",
+    steps: [
+      {
+        title: "Fixed time, starting soon",
+        text: "Anything set for a time in the next hour. Earliest first.",
+      },
+      { title: "Don't miss twice", text: "A habit you missed on its last scheduled day." },
+      { title: "Due today", text: "Deadlines and today's routine. Earliest deadline first." },
+      {
+        title: "Most value per minute",
+        text: "Importance (1, 2 or 3) divided by minutes. Without an estimate it counts as 30 minutes.",
+      },
+    ],
+    inside:
+      "Inside a step, Study and Work rise during peak hours (7:30 to 12:30) and short tasks rise after them. Ties go to the shorter task, then the older one.",
+    streak:
+      'A streak survives one missed day and breaks only after two in a row. Focus says "at risk", never "lost".',
+    noDepletion:
+      "The order does not rely on willpower running out: that idea failed a large replication.",
+    sourcesTitle: "Sources",
+    sources: [
+      {
+        cite: "Jackson (1955)",
+        note: "Earliest due date first keeps the worst lateness smallest.",
+      },
+      {
+        cite: "Lally et al. (2010)",
+        note: "Missing one day did not hurt habit forming.",
+        href: "https://doi.org/10.1002/ejsp.674",
+      },
+      {
+        cite: "Silverman & Barasch (2023)",
+        note: "Broken streaks lower later engagement, less so when a break can be repaired.",
+        href: "https://doi.org/10.1093/jcr/ucac029",
+      },
+      { cite: "Smith (1956)", note: "Value per minute minimises weighted waiting time." },
+      {
+        cite: "Zhu, Yang & Hsee (2018)",
+        note: "The mere urgency effect: people pick urgent over important even when it pays less.",
+      },
+      { cite: "Schmidt et al. (2007)", note: "Circadian rhythms in thinking: peak hours." },
+      { cite: "Wieth & Zacks (2011)", note: "Insight tasks go better off-peak." },
+      { cite: "Amabile & Kramer (2011)", note: "Small wins first on ties." },
+      {
+        cite: "Gollwitzer & Sheeran (2006)",
+        note: "When-and-where cues: 94 tests, d = 0.65 on reaching goals.",
+        href: "https://doi.org/10.1016/S0065-2601(06)38002-1",
+      },
+      {
+        cite: "Hagger et al. (2016)",
+        note: "Ego depletion failed a 23-lab replication, so the order ignores it.",
+      },
+    ],
+    close: "OK",
+  },
+  cue: {
+    title: "When will you do it?",
+    intro: (task: string) =>
+      `${task} is a routine. Pick a time, or say where or after what. A set time puts it first when it is close.`,
+    time: "Time (optional)",
+    place: "Where, or after what? (optional)",
+    placeholder: "e.g. After coffee, at the gym",
+    save: "Save",
+    skip: "Not now",
   },
   chips: { all: "All" },
   areas: { work: "Work", routine: "Routine", hobby: "Hobby" } satisfies Record<Area, string>,
@@ -167,11 +242,19 @@ const ptBR: Strings = {
     empty: "Nada por aqui ainda.",
     whyFirst: "Por que primeiro?",
     whyTitle: "Por que esta vem primeiro",
-    whyBody:
-      "Por enquanto a ordem é: horário marcado primeiro, depois o que vence hoje, depois o mais importante. A ordem completa, baseada em ciência, chega em breve.",
-    reasonFixedTime: (t: string) => `Começa às ${t}`,
-    reasonDueToday: "Vence hoje",
-    reasonImportance: "É o que mais importa agora",
+    reason: {
+      fixedTime: (time: string, inMinutes: number) =>
+        inMinutes > 0 ? `Começa às ${time}, em ${inMinutes} min` : `Estava marcada para ${time}`,
+      dontMissTwice: (streak: number) =>
+        streak > 0
+          ? `Você perdeu da última vez. Fazer hoje mantém sua sequência de ${streak} dias`
+          : "Você perdeu da última vez. Fazer hoje começa uma nova sequência",
+      deadlineToday: "Vence hoje",
+      scheduledToday: "Planejada para hoje",
+      value: (weight: number, minutes: number) =>
+        `Importância ${["", "baixa", "normal", "alta"][weight]} para ${minutes} min de esforço`,
+    },
+    atRisk: "Sequência em risco",
     today: "Hoje",
     yesterday: "Ontem",
     missed: "Perdido",
@@ -179,6 +262,73 @@ const ptBR: Strings = {
     tick: (title: string) => `Marcar "${title}" como feita`,
     untick: (title: string) => `Marcar "${title}" como não feita`,
     minutes: (m: number) => `${m} min`,
+  },
+  why: {
+    intro:
+      "O Focus coloca uma coisa na frente. Ele desce quatro passos e fica com o primeiro que tiver algo.",
+    steps: [
+      {
+        title: "Horário marcado, logo mais",
+        text: "Qualquer coisa marcada para a próxima hora. A mais cedo primeiro.",
+      },
+      { title: "Não perca duas vezes", text: "Um hábito que você perdeu no último dia previsto." },
+      { title: "Vence hoje", text: "Prazos e a rotina de hoje. Prazo mais cedo primeiro." },
+      {
+        title: "Mais valor por minuto",
+        text: "Importância (1, 2 ou 3) dividida pelos minutos. Sem estimativa, vale 30 minutos.",
+      },
+    ],
+    inside:
+      "Dentro de um passo, Estudo e Trabalho sobem nas horas de pico (7:30 às 12:30) e as tarefas curtas sobem depois. Empates vão para a mais curta, depois a mais antiga.",
+    streak:
+      'Uma sequência sobrevive a um dia perdido e só quebra com dois seguidos. O Focus diz "em risco", nunca "perdida".',
+    noDepletion:
+      "A ordem não depende de a força de vontade acabar: essa ideia falhou em uma grande replicação.",
+    sourcesTitle: "Fontes",
+    sources: [
+      {
+        cite: "Jackson (1955)",
+        note: "Prazo mais cedo primeiro mantém o pior atraso o menor possível.",
+      },
+      {
+        cite: "Lally et al. (2010)",
+        note: "Perder um dia não atrapalhou a formação do hábito.",
+        href: "https://doi.org/10.1002/ejsp.674",
+      },
+      {
+        cite: "Silverman & Barasch (2023)",
+        note: "Sequências quebradas reduzem o engajamento depois, menos quando dá para reparar.",
+        href: "https://doi.org/10.1093/jcr/ucac029",
+      },
+      { cite: "Smith (1956)", note: "Valor por minuto minimiza o tempo de espera ponderado." },
+      {
+        cite: "Zhu, Yang & Hsee (2018)",
+        note: "O efeito da mera urgência: as pessoas escolhem o urgente mesmo quando rende menos.",
+      },
+      { cite: "Schmidt et al. (2007)", note: "Ritmos circadianos no pensamento: horas de pico." },
+      { cite: "Wieth & Zacks (2011)", note: "Tarefas de insight vão melhor fora do pico." },
+      { cite: "Amabile & Kramer (2011)", note: "Pequenas vitórias primeiro nos empates." },
+      {
+        cite: "Gollwitzer & Sheeran (2006)",
+        note: "Dicas de quando e onde: 94 testes, d = 0,65 em atingir metas.",
+        href: "https://doi.org/10.1016/S0065-2601(06)38002-1",
+      },
+      {
+        cite: "Hagger et al. (2016)",
+        note: "A depleção do ego falhou em uma replicação com 23 laboratórios, então a ordem a ignora.",
+      },
+    ],
+    close: "OK",
+  },
+  cue: {
+    title: "Quando você vai fazer?",
+    intro: (task: string) =>
+      `${task} é uma rotina. Escolha um horário, ou diga onde ou depois de quê. Um horário marcado a coloca na frente quando estiver perto.`,
+    time: "Horário (opcional)",
+    place: "Onde, ou depois de quê? (opcional)",
+    placeholder: "ex.: Depois do café, na academia",
+    save: "Salvar",
+    skip: "Agora não",
   },
   chips: { all: "Tudo" },
   areas: { work: "Trabalho", routine: "Rotina", hobby: "Hobby" },
