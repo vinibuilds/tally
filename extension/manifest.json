@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Focus: new tab",
+  "version": "0.1.0",
+  "description": "Opens your Focus Today tab whenever you open a new tab.",
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "icons": { "192": "icon-192.png" },
+  "browser_specific_settings": { "gecko": { "id": "focus-newtab@focus.local" } }
+}

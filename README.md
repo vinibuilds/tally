@@ -38,3 +38,28 @@ pnpm check:live https://your-site.vercel.app
 2. **Android (Chrome):** open the site, tap the menu, then **Install app**.
 
 It works offline after the first visit.
+
+## New tab extension
+
+A tiny Manifest V3 extension in `extension/` makes every new tab open the live Focus Today tab, so
+it shares the site's data (and, later, sign-in). It asks for no permissions: only the new-tab
+override. The page redirects to the site, whose service worker serves the cached app. Publishing to
+a web store is not planned; you load it unpacked.
+
+```
+pnpm pack:extension   # writes focus-newtab-extension.zip
+```
+
+**Chrome, Edge, Brave:**
+
+1. Unzip `focus-newtab-extension.zip` into a folder you will keep (or use the `extension/` folder).
+2. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`).
+3. Turn on **Developer mode**, click **Load unpacked** and pick the folder.
+4. Open a new tab. If the browser asks whether to keep the change, choose **Keep it**.
+
+**Firefox (same files, not tested here):** open `about:debugging#/runtime/this-firefox`, click
+**Load Temporary Add-on** and pick `extension/manifest.json`. Temporary add-ons vanish when
+Firefox quits; a permanent install needs a signed build.
+
+To point it at another address, change `FOCUS_URL` in `extension/newtab.js`. `pnpm e2e` loads the
+extension in headless Chromium and checks that a new tab shows Today.

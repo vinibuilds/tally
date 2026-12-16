@@ -29,6 +29,7 @@ No data leaves the device.
 
 - `src/lib`: pure domain logic and storage. `day.ts` (4 AM day boundary), `recurrence.ts`,
   `order.ts` (temporary order), `seed.ts`, `repo.ts` (writes), `db.ts`, `strings.ts`.
+- `extension/`: the new-tab browser extension (see README). `scripts/`: deploy, icons, packing.
 - `src/components`: UI. `tests/`: Vitest. `e2e/`: Playwright. `docs/design.md`: design decisions.
 
 ## Rules
