@@ -349,11 +349,34 @@ describe("tools", () => {
       true,
     );
     expect((await call(client, "add_task", { title: "" })).isError).toBe(true);
+    expect((await call(client, "add_task", { title: "x".repeat(201) })).isError).toBe(true);
+    expect(
+      (await call(client, "complete_task", { id: "seed-gym", note: "x".repeat(1001) })).isError,
+    ).toBe(true);
     expect((await call(client, "update_task", { id: "seed-gym", day: "2026-12-20" })).isError).toBe(
       true,
     );
     expect((await call(client, "add_task", { title: "x", projekt: "a/b" })).isError).toBe(true);
     expect(await recordCount()).toBe(before);
+  });
+
+  it("says plainly that nothing is left once every task planned today is ticked", async () => {
+    const solo = await standIn.signUp("solo@example.com");
+    const mine = await connect(solo.token);
+    try {
+      expect((await call(mine, "what_next")).json).toEqual({
+        day: "2026-12-16",
+        next: null,
+        message: "All done for today. Nice work.",
+      });
+      const added = (await call(mine, "add_task", { title: "Water the plants" })).json.added;
+      expect((await call(mine, "what_next")).json.next.title).toBe("Water the plants");
+      await call(mine, "complete_task", { id: added.id });
+      expect((await call(mine, "what_next")).json.next).toBeNull();
+      expect((await call(mine, "list_today")).json.todo).toEqual([]);
+    } finally {
+      await mine.close();
+    }
   });
 
   it("shows another signed-in person none of it and lets them change none of it", async () => {
