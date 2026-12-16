@@ -73,9 +73,10 @@ test("Claude's changes show as one line with Undo, a via mark and a note the per
   await expect(page.locator("[data-sync]")).toHaveText("Synced");
 
   // The toast takes Undo back: the line, the task and the tick return.
+  // Radix also announces the toast in a hidden live region, so the text alone matches twice.
   await page
-    .getByText("Claude's changes are undone")
-    .locator("..")
+    .locator("li")
+    .filter({ hasText: "Claude's changes are undone" })
     .getByRole("button", { name: "Undo" })
     .click();
   await expect(line).toContainText("Claude added 1, ticked 1");
