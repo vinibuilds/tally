@@ -44,6 +44,8 @@ export interface Completion {
   doneAt: number;
   note: string;
   undoneAt: number | null;
+  /** A progress note on a task that is not done: stored undone from the start, so no screen counts it as a tick. */
+  log?: boolean;
 }
 
 export type Language = "en" | "pt-BR";

@@ -27,7 +27,7 @@ const KINDS = new Set(["task", "completion", "settings"]);
  * Every statement after this runs as the signed-in user, so the row-level-security policy,
  * not only the filters in this file, decides which rows are visible.
  */
-async function actAs(sql: Sql, claims: JWTPayload) {
+export async function actAs(sql: Sql, claims: JWTPayload) {
   await sql.query("set local role authenticated");
   await sql.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
   // One writer per user at a time keeps `seq` in commit order, so a pull never skips a row.
@@ -55,6 +55,27 @@ function parse(body: unknown): SyncRequest {
   return { since: Number(b.since), changes: b.changes as Change[] };
 }
 
+/** Merges one change into its stored record, field by field. The caller has already run `actAs`. */
+export async function writeChange(sql: Sql, change: Change) {
+  const { rows } = await sql.query(
+    "select data, clock from focus.records where kind = $1 and id = $2 for update",
+    [change.kind, change.id],
+  );
+  const row = rows[0];
+  const current: SyncedRecord | undefined = row
+    ? { kind: change.kind, id: change.id, data: row.data as never, clock: row.clock as never }
+    : undefined;
+  const merged = mergeChange(current, change);
+  // A record the write did not change keeps its seq, so devices are not sent it again.
+  if (current && sameRecord(merged, current)) return;
+  await sql.query(
+    `insert into focus.records (kind, id, data, clock) values ($1, $2, $3, $4)
+     on conflict (user_id, kind, id)
+     do update set data = excluded.data, clock = excluded.clock, seq = nextval('focus.seq')`,
+    [change.kind, change.id, JSON.stringify(merged.data), JSON.stringify(merged.clock)],
+  );
+}
+
 export async function applySync(
   store: Store,
   claims: JWTPayload,
@@ -62,25 +83,7 @@ export async function applySync(
 ): Promise<SyncResponse> {
   return store.transaction(async (sql) => {
     await actAs(sql, claims);
-    for (const change of request.changes) {
-      const { rows } = await sql.query(
-        "select data, clock from focus.records where kind = $1 and id = $2 for update",
-        [change.kind, change.id],
-      );
-      const row = rows[0];
-      const current: SyncedRecord | undefined = row
-        ? { kind: change.kind, id: change.id, data: row.data as never, clock: row.clock as never }
-        : undefined;
-      const merged = mergeChange(current, change);
-      // A record the write did not change keeps its seq, so devices are not sent it again.
-      if (current && sameRecord(merged, current)) continue;
-      await sql.query(
-        `insert into focus.records (kind, id, data, clock) values ($1, $2, $3, $4)
-         on conflict (user_id, kind, id)
-         do update set data = excluded.data, clock = excluded.clock, seq = nextval('focus.seq')`,
-        [change.kind, change.id, JSON.stringify(merged.data), JSON.stringify(merged.clock)],
-      );
-    }
+    for (const change of request.changes) await writeChange(sql, change);
     const { rows } = await sql.query(
       "select kind, id, data, clock, seq from focus.records where seq > $1 order by seq limit $2",
       [request.since, PAGE + 1],

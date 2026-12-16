@@ -1,0 +1,495 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import type { JWTPayload } from "jose";
+import { z } from "zod";
+import { dayKey, minutesOfDay } from "../lib/day";
+import { rank } from "../lib/rank";
+import { reasonText } from "../lib/reason";
+import { activeCompletion, isDueOn } from "../lib/recurrence";
+import { daysBetween, habitStats, habitsOf, tallyDays } from "../lib/stats";
+import { dictionaries } from "../lib/strings";
+import { changedFields } from "../lib/sync-core";
+import {
+  AREAS,
+  type Area,
+  CATEGORIES,
+  type CategoryId,
+  type Completion,
+  type Importance,
+  type Task,
+} from "../lib/types";
+import { asUser, change, type FocusData, loadAll, writeChange } from "./focus-data";
+import type { Store } from "./handler";
+
+export interface ToolContext {
+  store: Store;
+  /** The moment the call happens; tests pin it. */
+  now: () => Date;
+}
+
+const t = dictionaries.en;
+const EFFORT: Record<string, number> = { S: 15, M: 30, L: 60 };
+const IMPORTANCE: Record<string, Importance> = { low: 1, normal: 2, high: 3 };
+const IMPORTANCE_NAME = ["", "low", "normal", "high"] as const;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const MAX_LIST = 200;
+const MAX_RANGE_DAYS = 366;
+
+const dayString = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a day as YYYY-MM-DD")
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "Not a real day");
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time as HH:MM");
+const area = z.enum(AREAS as [Area, ...Area[]]);
+const category = z.enum(CATEGORIES as [CategoryId, ...CategoryId[]]);
+const effort = z.enum(["S", "M", "L"]);
+const importance = z.enum(["low", "normal", "high"]);
+const title = z.string().trim().min(1).max(200);
+const notes = z.string().max(4000);
+const projectField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe("Where the code or work lives, such as owner/repo or a folder path");
+
+class ToolError extends Error {}
+
+function claimsOf(ctx: { http?: { authInfo?: { extra?: Record<string, unknown> } } }): JWTPayload {
+  const claims = ctx.http?.authInfo?.extra?.claims as JWTPayload | undefined;
+  if (!claims?.sub) throw new ToolError("Not signed in.");
+  return claims;
+}
+
+const reply = (value: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
+});
+const fail = (message: string) => ({
+  isError: true,
+  content: [{ type: "text" as const, text: message }],
+});
+
+function schedule(task: Task): string {
+  if (task.weekdays)
+    return task.weekdays.length === 7
+      ? "every day"
+      : `every ${task.weekdays.map((d) => WEEKDAYS[d]).join(", ")}`;
+  return task.day ? `once, on ${task.day}` : "once";
+}
+
+function view(task: Task) {
+  const effortName = Object.entries(EFFORT).find(([, m]) => m === task.minutes)?.[0];
+  return {
+    id: task.id,
+    title: task.title,
+    category: task.category,
+    area: task.area,
+    schedule: schedule(task),
+    time: task.time,
+    deadline: task.deadline,
+    importance: IMPORTANCE_NAME[task.importance],
+    effort: effortName ?? null,
+    minutes: task.minutes,
+    cue: task.cue,
+    notes: task.notes,
+    source: task.source,
+    externalId: task.externalId,
+    project: task.project,
+    deleted: task.deletedAt !== null,
+  };
+}
+
+function moment(ctx: ToolContext, data: FocusData) {
+  const now = ctx.now();
+  const today = dayKey(now, data.settings.dayStart);
+  return { now, today, nowMinutes: minutesOfDay(now) };
+}
+
+function todayList(data: FocusData, when: ReturnType<typeof moment>, only?: Area) {
+  const planned = data.tasks.filter(
+    (x) => isDueOn(x, data.completions, when.today, when.today) && (!only || x.area === only),
+  );
+  const open = planned.filter((x) => !activeCompletion(data.completions, x.id, when.today));
+  const done = planned.filter((x) => activeCompletion(data.completions, x.id, when.today));
+  const todo = rank({
+    tasks: open,
+    completions: data.completions,
+    day: when.today,
+    nowMinutes: when.nowMinutes,
+    settings: data.settings,
+  });
+  return { todo, done };
+}
+
+const ranked = (r: ReturnType<typeof rank>[number], position: number) => ({
+  position,
+  ...view(r.task),
+  step: r.step,
+  reason: reasonText(r, t),
+});
+
+const isOpen = (task: Task, completions: Completion[]) =>
+  task.deletedAt === null &&
+  (task.weekdays !== null || !completions.some((c) => c.taskId === task.id && c.undoneAt === null));
+
+function find(data: FocusData, id: string): Task {
+  const task = data.tasks.find((x) => x.id === id);
+  if (!task) throw new ToolError(`No task with id ${id}. Use list_tasks to find ids.`);
+  return task;
+}
+
+function guard<A, C extends Parameters<typeof claimsOf>[0]>(
+  run: (args: A, claims: JWTPayload) => Promise<unknown>,
+) {
+  return async (args: A, ctx: C) => {
+    try {
+      return reply(await run(args, claimsOf(ctx)));
+    } catch (e) {
+      if (e instanceof ToolError) return fail(e.message);
+      throw e;
+    }
+  };
+}
+
+/** Every tool reads and writes the signed-in person's Focus records and nothing else. */
+export function registerFocusTools(server: McpServer, ctx: ToolContext) {
+  const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+  const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+
+  server.registerTool(
+    "list_today",
+    {
+      title: "List today's tasks",
+      description:
+        "Lists everything planned for today in Focus, in the order Focus would do it, with the reason for each position, plus what is already done today. Changes nothing. Optional area filter: work, routine or hobby.",
+      inputSchema: z.object({ area: area.optional() }),
+      annotations: read,
+    },
+    guard(async ({ area: only }, claims) => {
+      const data = await asUser(ctx.store, claims, loadAll);
+      const when = moment(ctx, data);
+      const { todo, done } = todayList(data, when, only);
+      return {
+        day: when.today,
+        todo: todo.map((r, i) => ranked(r, i + 1)),
+        done: done.map(view),
+      };
+    }),
+  );
+
+  server.registerTool(
+    "what_next",
+    {
+      title: "What to do next",
+      description:
+        "Says which single task to do first right now, with the reason, using Focus's four-step order (fixed time soon, don't miss twice, due today, most value per minute), and the next three under after. Changes nothing.",
+      inputSchema: z.object({}),
+      annotations: read,
+    },
+    guard(async (_args, claims) => {
+      const data = await asUser(ctx.store, claims, loadAll);
+      const when = moment(ctx, data);
+      const { todo } = todayList(data, when);
+      const first = todo[0];
+      if (!first) return { day: when.today, next: null, message: t.today.nothingLeft };
+      return {
+        day: when.today,
+        next: ranked(first, 1),
+        after: todo.slice(1, 4).map((r, i) => ranked(r, i + 2)),
+      };
+    }),
+  );
+
+  server.registerTool(
+    "list_tasks",
+    {
+      title: "List tasks",
+      description:
+        "Lists tasks stored in Focus, newest first, at most 200. status open (default) means not deleted and not finished; done means a one-off task that was ticked; deleted; or all. Changes nothing.",
+      inputSchema: z.object({
+        area: area.optional(),
+        status: z.enum(["open", "done", "deleted", "all"]).optional(),
+        source: z.enum(["local", "notion", "claude"]).optional(),
+      }),
+      annotations: read,
+    },
+    guard(async ({ area: only, status = "open", source }, claims) => {
+      const data = await asUser(ctx.store, claims, loadAll);
+      const rows = data.tasks
+        .filter((x) => !only || x.area === only)
+        .filter((x) => !source || x.source === source)
+        .filter((x) => {
+          if (status === "all") return true;
+          if (status === "deleted") return x.deletedAt !== null;
+          const open = isOpen(x, data.completions);
+          return status === "open" ? open : x.deletedAt === null && !open;
+        })
+        .sort((a, b) => b.createdAt - a.createdAt);
+      return { total: rows.length, tasks: rows.slice(0, MAX_LIST).map(view) };
+    }),
+  );
+
+  server.registerTool(
+    "get_task",
+    {
+      title: "Get one task",
+      description:
+        "Returns one task with its recent completions and progress notes, and the streak when it repeats. Changes nothing.",
+      inputSchema: z.object({ id: z.string().min(1).max(100) }),
+      annotations: read,
+    },
+    guard(async ({ id }, claims) => {
+      const data = await asUser(ctx.store, claims, loadAll);
+      const task = find(data, id);
+      const when = moment(ctx, data);
+      const history = data.completions
+        .filter((c) => c.taskId === id && (c.log || c.undoneAt === null))
+        .sort((a, b) => b.doneAt - a.doneAt)
+        .slice(0, 20)
+        .map((c) => ({
+          day: c.day,
+          at: new Date(c.doneAt).toISOString(),
+          kind: c.log ? "progress note" : "done",
+          note: c.note,
+        }));
+      const stats = task.weekdays
+        ? habitStats(task, {
+            tasks: data.tasks,
+            completions: data.completions,
+            today: when.today,
+            dayStart: data.settings.dayStart,
+          })
+        : null;
+      return {
+        ...view(task),
+        history,
+        streak: stats && { current: stats.streak, best: stats.best, atRisk: stats.atRisk },
+      };
+    }),
+  );
+
+  server.registerTool(
+    "add_task",
+    {
+      title: "Add a task",
+      description:
+        "Creates a new task in Focus with source claude. It shows up on the person's phone after the next sync. Give weekdays (0 = Sunday … 6 = Saturday) to repeat it; otherwise it is planned once on day (default today). Changes Focus data only.",
+      inputSchema: z.object({
+        title,
+        category: category.optional(),
+        area: area.optional().describe("Defaults to the category's area"),
+        weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
+        day: dayString.optional(),
+        time: clock.optional(),
+        deadline: dayString.optional(),
+        importance: importance.optional(),
+        effort: effort.optional().describe("S = 15 min, M = 30 min, L = 60 min"),
+        cue: z.string().max(200).optional(),
+        notes: notes.optional(),
+        project: projectField.optional(),
+      }),
+      annotations: write,
+    },
+    guard(async (args, claims) => {
+      return asUser(ctx.store, claims, async (sql) => {
+        const data = await loadAll(sql);
+        const when = moment(ctx, data);
+        const cat = args.category ?? "other";
+        const now = when.now.getTime();
+        const task: Task = {
+          id: crypto.randomUUID(),
+          title: args.title,
+          category: cat,
+          area: args.area ?? data.settings.categoryAreas[cat],
+          weekdays: args.weekdays ? [...new Set(args.weekdays)].sort() : null,
+          day: args.weekdays ? null : (args.day ?? when.today),
+          time: args.time ?? null,
+          deadline: args.deadline ?? null,
+          importance: IMPORTANCE[args.importance ?? "normal"] ?? 2,
+          minutes: EFFORT[args.effort ?? "M"] ?? 30,
+          cue: args.cue ?? "",
+          notes: args.notes ?? "",
+          source: "claude",
+          externalId: null,
+          project: args.project ?? null,
+          overrides: {},
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        };
+        await writeChange(sql, change("task", task.id, task, now));
+        return { added: view(task) };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "update_task",
+    {
+      title: "Update a task",
+      description:
+        "Changes the given fields of one existing task in Focus: title, notes, effort, importance, deadline (null removes it) or project (null removes it). Fields you leave out stay as they are. Changes Focus data only.",
+      inputSchema: z.object({
+        id: z.string().min(1).max(100),
+        title: title.optional(),
+        notes: notes.optional(),
+        effort: effort.optional(),
+        importance: importance.optional(),
+        deadline: dayString.nullable().optional(),
+        project: projectField.nullable().optional(),
+      }),
+      annotations: { ...write, idempotentHint: true },
+    },
+    guard(async (args, claims) => {
+      return asUser(ctx.store, claims, async (sql) => {
+        const data = await loadAll(sql);
+        const before = find(data, args.id);
+        if (before.deletedAt !== null) throw new ToolError("That task was deleted.");
+        const now = ctx.now().getTime();
+        const after: Task = { ...before };
+        if (args.title !== undefined) after.title = args.title;
+        if (args.notes !== undefined) after.notes = args.notes;
+        if (args.effort !== undefined) after.minutes = EFFORT[args.effort] ?? before.minutes;
+        if (args.importance !== undefined) after.importance = IMPORTANCE[args.importance] ?? 2;
+        if (args.deadline !== undefined) after.deadline = args.deadline;
+        if (args.project !== undefined) after.project = args.project;
+        const fields = changedFields(before, after);
+        if (!Object.keys(fields).length) return { unchanged: view(before) };
+        after.updatedAt = now;
+        await writeChange(sql, {
+          kind: "task",
+          id: after.id,
+          fields: { ...fields, updatedAt: now },
+          t: now,
+        });
+        return { updated: view(after) };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "complete_task",
+    {
+      title: "Complete a task",
+      description:
+        "Ticks one task as done for today in Focus, with an optional note about what was done. Does nothing if it is already ticked today. Changes Focus data only.",
+      inputSchema: z.object({
+        id: z.string().min(1).max(100),
+        note: z.string().max(1000).optional(),
+      }),
+      annotations: write,
+    },
+    guard(async ({ id, note }, claims) => {
+      return asUser(ctx.store, claims, async (sql) => {
+        const data = await loadAll(sql);
+        const task = find(data, id);
+        if (task.deletedAt !== null) throw new ToolError("That task was deleted.");
+        const when = moment(ctx, data);
+        const existing = activeCompletion(data.completions, id, when.today);
+        if (existing) return { alreadyDone: { day: existing.day, note: existing.note } };
+        const done: Completion = {
+          id: crypto.randomUUID(),
+          taskId: id,
+          day: when.today,
+          doneAt: when.now.getTime(),
+          note: note ?? "",
+          undoneAt: null,
+        };
+        await writeChange(sql, change("completion", done.id, done, done.doneAt));
+        return { completed: { task: task.title, day: done.day, note: done.note } };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "log_progress",
+    {
+      title: "Log progress on a task",
+      description:
+        "Saves a progress note on a task without ticking it, for work that is under way. Notes show in get_task and get_progress. Changes Focus data only.",
+      inputSchema: z.object({
+        id: z.string().min(1).max(100),
+        note: z.string().trim().min(1).max(1000),
+      }),
+      annotations: write,
+    },
+    guard(async ({ id, note }, claims) => {
+      return asUser(ctx.store, claims, async (sql) => {
+        const data = await loadAll(sql);
+        const task = find(data, id);
+        if (task.deletedAt !== null) throw new ToolError("That task was deleted.");
+        const when = moment(ctx, data);
+        const at = when.now.getTime();
+        const entry: Completion = {
+          id: crypto.randomUUID(),
+          taskId: id,
+          day: when.today,
+          doneAt: at,
+          note,
+          undoneAt: at,
+          log: true,
+        };
+        await writeChange(sql, change("completion", entry.id, entry, at));
+        return { logged: { task: task.title, day: entry.day, note } };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "get_progress",
+    {
+      title: "Get progress between two days",
+      description:
+        "Reports what was done and noted from one day to another (YYYY-MM-DD, at most 366 days), the planned versus done count, and each habit's streak today. Changes nothing.",
+      inputSchema: z.object({ from: dayString, to: dayString }),
+      annotations: read,
+    },
+    guard(async ({ from, to }, claims) => {
+      if (from > to) throw new ToolError("from must not be after to.");
+      if (daysBetween(from, to).length > MAX_RANGE_DAYS)
+        throw new ToolError(`Ask for at most ${MAX_RANGE_DAYS} days at a time.`);
+      const data = await asUser(ctx.store, claims, loadAll);
+      const when = moment(ctx, data);
+      const stats = {
+        tasks: data.tasks,
+        completions: data.completions,
+        today: when.today,
+        dayStart: data.settings.dayStart,
+      };
+      const titleOf = new Map(data.tasks.map((x) => [x.id, x.title]));
+      const days = daysBetween(from, to).map((day) => {
+        const on = data.completions.filter((c) => c.day === day);
+        const entry = (c: Completion) => ({
+          taskId: c.taskId,
+          task: titleOf.get(c.taskId) ?? "(unknown task)",
+          note: c.note,
+        });
+        return {
+          day,
+          done: on.filter((c) => c.undoneAt === null).map(entry),
+          notes: on.filter((c) => c.log).map(entry),
+        };
+      });
+      const tally = tallyDays(stats, daysBetween(from, to));
+      return {
+        from,
+        to,
+        planned: tally.planned,
+        resolved: tally.resolved,
+        done: tally.done,
+        habits: habitsOf(stats).map((h) => {
+          const s = habitStats(h, stats);
+          return {
+            id: h.id,
+            title: h.title,
+            streak: s.streak,
+            best: s.best,
+            atRisk: s.atRisk,
+            doneLast30: s.done30,
+            dueLast30: s.due30,
+          };
+        }),
+        days: days.filter((d) => d.done.length || d.notes.length),
+      };
+    }),
+  );
+}

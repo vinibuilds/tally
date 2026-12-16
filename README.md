@@ -2,7 +2,8 @@
 
 A personal, offline-first PWA that shows what to do today and what to do first. Data lives on the
 device (IndexedDB). Sign in with Google or GitHub to sync it across devices; see
-[docs/sync.md](docs/sync.md).
+[docs/sync.md](docs/sync.md). Claude can read and update the tasks through an MCP connector; see
+[docs/mcp.md](docs/mcp.md).
 
 ## Develop
 
@@ -33,6 +34,19 @@ Check a deployment in headless Chromium (loads, installable manifest, service wo
 ```
 pnpm check:live https://your-site.vercel.app
 ```
+
+## Connect Claude (MCP)
+
+Claude Code and claude.ai can list today's tasks, ask what to do next, add tasks and tick them done.
+The server is `https://<your-site>/api/mcp`; it asks you to sign in and approve once.
+
+```
+claude mcp add --transport http focus https://<your-site>/api/mcp
+```
+
+Then run `/mcp` inside Claude Code, pick **focus** and choose **Authenticate**. In claude.ai, open
+**Settings, Connectors, Add custom connector**, give it the same address and approve. The one-time
+Supabase setup and the tool list are in [docs/mcp.md](docs/mcp.md).
 
 ## Install on your phone
 

@@ -28,7 +28,7 @@ Sync: see `docs/sync.md`; nothing leaves the device until the owner signs in.
 
 ## Layout
 
-- `src/server`, `api/`, `supabase/`: the sync API (Vercel function) and its Postgres schema.
+- `src/server`, `api/`, `supabase/`: the sync API and the MCP server (Vercel functions) and the Postgres schema.
 - `src/lib`: pure domain logic and storage. `day.ts` (4 AM day boundary), `recurrence.ts`,
   `order.ts` (temporary order), `seed.ts`, `repo.ts` (writes), `db.ts`, `strings.ts`.
 - `extension/`: the new-tab browser extension (see README). `scripts/`: deploy, icons, packing.

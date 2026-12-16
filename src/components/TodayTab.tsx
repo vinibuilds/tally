@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addDays, dayLabel, minutesOfDay } from "../lib/day";
-import { type Ranked, rank } from "../lib/rank";
+import { rank } from "../lib/rank";
+import { reasonText } from "../lib/reason";
 import { activeCompletion, isDueOn, isMissed } from "../lib/recurrence";
 import { reTick, tick, untick } from "../lib/repo";
 import { localeOf } from "../lib/strings";
@@ -64,17 +65,6 @@ export function TodayTab({
     }
   }
 
-  const reasonText = ({ reason: r }: Ranked) =>
-    r.kind === "fixedTime"
-      ? t.today.reason.fixedTime(r.time, r.inMinutes)
-      : r.kind === "dontMissTwice"
-        ? t.today.reason.dontMissTwice(r.streak)
-        : r.kind === "deadlineToday"
-          ? t.today.reason.deadlineToday
-          : r.kind === "scheduledToday"
-            ? t.today.reason.scheduledToday
-            : t.today.reason.value(r.weight, r.minutes);
-
   const loc = localeOf(settings.language);
 
   return (
@@ -125,7 +115,7 @@ export function TodayTab({
             <span className="flex-1">
               <span className="block text-lg font-semibold">{first.task.title}</span>
               <span className="block text-sm text-muted">
-                {reasonText(first)} · {t.today.minutes(first.task.minutes)}
+                {reasonText(first, t)} · {t.today.minutes(first.task.minutes)}
               </span>
             </span>
           </button>

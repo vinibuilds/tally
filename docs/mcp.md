@@ -1,0 +1,53 @@
+# Claude connector (MCP)
+
+Focus runs a remote MCP server (Streamable HTTP) at `/api/mcp` on the same Vercel site as the app. It lets
+Claude Code, claude.ai connectors and other MCP clients work with the owner's tasks. It touches Focus data only.
+
+## Sign-in: OAuth 2.1 through Supabase Auth
+
+Supabase Auth is the authorization server; the function only checks the token it issues.
+
+1. A client calls `/api/mcp` without a token and gets `401` with a `WWW-Authenticate` header that points at
+   `/.well-known/oauth-protected-resource`.
+2. That document (`api/oauth-protected-resource.ts`) names `<SUPABASE_URL>/auth/v1` as the authorization server.
+3. The client registers itself with Supabase (dynamic client registration) and sends the owner to Supabase,
+   which redirects to **`/oauth/consent`** in the Focus app (`src/components/ConsentPage.tsx`). The owner signs in
+   with Google or GitHub if needed and presses **Allow**.
+4. The client sends the access token. `src/server/mcp.ts` verifies it with the same rules as the sync API (signature,
+   issuer, `FOCUS_ALLOWED_EMAILS`): `401` for a missing, bad or expired token, `403` for a valid sign-in whose address
+   is not allowed. Every query then runs as that user, so row-level security applies as it does for sync.
+
+## One-time Supabase setup (crew work, after merge)
+
+In the Supabase dashboard, under **Authentication, OAuth Server**: enable the OAuth 2.1 server, enable dynamic client
+registration, and set the **authorization path** to `/oauth/consent` with the site URL as the Focus address. Add
+`https://<site>/**` to the redirect allow list so the consent page can send the owner through sign-in and back.
+
+Deploy variables: those in [sync.md](sync.md), plus `FOCUS_TIMEZONE` (an IANA name such as `Europe/Berlin`; the day
+starts at 4:00 in this zone, and it defaults to `UTC`) and `FOCUS_SITE_URL` (the public address, with no trailing
+slash) so the metadata names the right address behind any proxy.
+
+## Tools
+
+| Tool                                  | Changes                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `list_today(area?)`                   | Nothing. Today's list in Focus order with each reason, and what is done.       |
+| `what_next()`                         | Nothing. The one task to do first (the four-step order) and the next three.    |
+| `list_tasks(area?, status?, source?)` | Nothing. Up to 200 tasks; status `open` (default), `done`, `deleted` or `all`. |
+| `get_task(id)`                        | Nothing. One task, recent completions and notes, streak.                       |
+| `add_task(...)`                       | Adds a task with source `claude`. Optional `project` names the repository.     |
+| `update_task(id, ...)`                | Title, notes, effort (S/M/L), importance, deadline, project.                   |
+| `complete_task(id, note?)`            | Ticks the task done for today.                                                 |
+| `log_progress(id, note)`              | Saves a progress note without ticking the task.                                |
+| `get_progress(from, to)`              | Nothing. What was done and noted per day, planned versus done, habit streaks.  |
+
+Writes use the sync merge: each field takes the later write, so a change from Claude and one from the phone both
+survive when they touch different fields. A progress note is stored as an already-undone completion marked `log`, so
+no screen counts it as a tick.
+
+## Tests
+
+`tests/mcp.test.ts` runs the real handler on an HTTP server over PGlite and calls every tool through the MCP SDK
+client, including calls with no token, a bad one, an expired one and an address off the allow list.
+`e2e/consent.spec.ts` drives the consent page with Supabase's endpoints stood in. Not covered locally: Supabase's own
+OAuth server and a real Claude client; check those once after deploy by adding the connector and calling `what_next`.

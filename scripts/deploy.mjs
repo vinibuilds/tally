@@ -47,6 +47,11 @@ writeFileSync(
         headers: noCache,
         continue: true,
       },
+      // MCP clients look for this document at the site root, with or without the endpoint path.
+      {
+        src: "/\\.well-known/oauth-protected-resource(?:/.*)?",
+        dest: "/api/oauth-protected-resource",
+      },
       { handle: "filesystem" },
       { src: "/(.*)", dest: "/index.html" },
     ],
@@ -84,7 +89,14 @@ const api = async (method, path, body) => {
 
 // The sync function reads these at run time. Values come from the environment of this command
 // (kept in Infinitary secrets), are stored encrypted by Vercel and are never printed.
-for (const key of ["DATABASE_URL", "SUPABASE_URL", "SUPABASE_JWT_SECRET", "FOCUS_ALLOWED_EMAILS"]) {
+for (const key of [
+  "DATABASE_URL",
+  "SUPABASE_URL",
+  "SUPABASE_JWT_SECRET",
+  "FOCUS_ALLOWED_EMAILS",
+  "FOCUS_TIMEZONE",
+  "FOCUS_SITE_URL",
+]) {
   const value = process.env[key];
   if (!value) continue;
   await api("POST", `/v10/projects/${projectId}/env?upsert=true`, {
