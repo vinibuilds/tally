@@ -22,7 +22,7 @@ const EFFORTS = [
   { key: "L", minutes: 60 },
 ] as const;
 
-const field = "w-full min-h-11 rounded-xl border border-line bg-surface px-3";
+const field = "w-full min-h-11 rounded-md border-[1.5px] border-line bg-surface px-3";
 const label = "mb-2 block text-sm font-medium text-muted";
 
 export function TaskSheet({
@@ -176,7 +176,7 @@ function TaskForm({
           el.focus();
         }
       }}
-      className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-bg p-5 pb-8 shadow-2xl"
+      className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-md bg-bg p-5 pb-8 "
     >
       <form onSubmit={submit} className="flex flex-col gap-5">
         <div className="flex items-center justify-between">
@@ -185,7 +185,7 @@ function TaskForm({
             <span className="ml-2 text-sm font-normal text-muted">{t.add.forDay(dayText)}</span>
           </Dialog.Title>
           <Dialog.Close
-            className="min-h-11 min-w-11 rounded-full text-muted"
+            className="min-h-11 min-w-11 rounded-md text-muted"
             aria-label={t.add.close}
           >
             ✕
@@ -369,14 +369,14 @@ function TaskForm({
             <button
               type="button"
               onClick={remove}
-              className="min-h-12 rounded-xl border border-line px-5 font-medium text-muted"
+              className="min-h-12 rounded-md border-[1.5px] border-line px-5 font-medium text-muted"
             >
               {t.add.delete}
             </button>
           )}
           <button
             type="submit"
-            className="min-h-12 flex-1 rounded-xl bg-accent px-5 font-semibold text-on-accent"
+            className="min-h-12 flex-1 rounded-md bg-strong px-5 font-semibold text-bg"
           >
             {editing ? t.add.save : t.add.saveAdd}
           </button>

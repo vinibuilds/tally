@@ -1,26 +1,59 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Fraunces";
+  src: url("./fonts/fraunces-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/* Gruvbox light by day, Gruvbox dark at night. Yellow means "do this", green means done and the
+   year grid, orange means Claude; nothing else gets a colour. */
 :root {
-  --bg: #f6f6f8;
-  --surface: #ffffff;
-  --fg: #16161d;
-  --muted: #62626f;
-  --line: #e3e3ea;
-  --accent: #4f46e5;
-  --on-accent: #ffffff;
-  --accent-soft: #eceafd;
+  --bg: #fbf1c7;
+  --surface: #f9f5d7;
+  --fg: #3c3836;
+  --strong: #282828;
+  --muted: #6f6358;
+  --line: #bdae93;
+  --accent: #d79921;
+  --on-accent: #282828;
+  --done: #79740e;
+  --on-done: #fffdf2;
+  --claude: #af3a03;
+  --shadow: #3c3836;
+  --g0: #ebdbb2;
+  --g1: #cdc77e;
+  --g2: #a9a43a;
+  --g3: #8a8915;
+  --g4: #5f5c08;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f0f14;
-    --surface: #1a1a22;
-    --fg: #f1f1f5;
-    --muted: #a3a3b3;
-    --line: #2c2c38;
-    --accent: #8b85ff;
-    --on-accent: #0f0f14;
-    --accent-soft: #25234a;
+    --bg: #282828;
+    --surface: #32302f;
+    --fg: #ebdbb2;
+    --strong: #fbf1c7;
+    --muted: #a89984;
+    --line: #504945;
+    --accent: #fabd2f;
+    --on-accent: #282828;
+    --done: #b8bb26;
+    --on-done: #282828;
+    --claude: #fe8019;
+    --shadow: #1d2021;
+    --g0: #3c3836;
+    --g1: #5b5a16;
+    --g2: #79740e;
+    --g3: #98971a;
+    --g4: #b8bb26;
   }
 }
 
@@ -28,30 +61,34 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-fg: var(--fg);
+  --color-strong: var(--strong);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
-  --color-accent-soft: var(--accent-soft);
+  --color-done: var(--done);
+  --color-on-done: var(--on-done);
+  --color-claude: var(--claude);
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --shadow-hard: 3px 3px 0 var(--shadow);
+  --radius-md: 6px;
 }
 
-body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-sans);
-  -webkit-tap-highlight-color: transparent;
-}
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sheet,
-  .toast {
-    animation: none;
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--strong);
+    outline-offset: 2px;
   }
 }
+
 @keyframes sheet-in {
   from {
     transform: translateY(24px);
@@ -64,9 +101,33 @@ body {
     opacity: 0;
   }
 }
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+}
 .sheet {
   animation: sheet-in 160ms ease-out;
 }
 .toast {
   animation: toast-in 160ms ease-out;
+}
+/* Each stroke draws once: the check when a task is ticked, the slash when a fifth mark lands. */
+.check-path {
+  --len: 18;
+  stroke-dasharray: var(--len);
+  animation: draw 200ms ease-out;
+}
+.slash-draw {
+  --len: 40;
+  stroke-dasharray: var(--len);
+  animation: draw 280ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .toast,
+  .check-path,
+  .slash-draw {
+    animation: none;
+  }
 }

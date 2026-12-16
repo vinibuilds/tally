@@ -14,7 +14,7 @@ const en = {
   },
   today: {
     doFirst: "Do this first",
-    nothingLeft: "All done for today. Nice work.",
+    nothingLeft: "That's the day: every task ticked.",
     nothingLeftPast: "Nothing was planned for this day.",
     todo: "To do",
     done: "Done today",
@@ -27,8 +27,8 @@ const en = {
         inMinutes > 0 ? `Starts at ${time}, in ${inMinutes} min` : `Was set for ${time}`,
       dontMissTwice: (streak: number) =>
         streak > 0
-          ? `You missed it last time. Doing it today keeps your ${streak}-day streak going`
-          : "You missed it last time. Doing it today starts a fresh run",
+          ? `Skipped last time. Ticking it today keeps your ${streak}-day run going`
+          : "Skipped last time. Ticking it today starts a fresh run",
       deadlineToday: "Due today",
       scheduledToday: "Planned for today",
       value: (weight: number, minutes: number) =>
@@ -39,6 +39,9 @@ const en = {
     yesterday: "Yesterday",
     missed: "Missed",
     ring: (done: number, total: number) => `${done} of ${total} done`,
+    tallyTitle: "Today's tally",
+    week: "This week",
+    yesterdayTally: (n: number) => `Yesterday's tally: ${n}`,
     tick: (title: string) => `Mark "${title}" as done`,
     untick: (title: string) => `Mark "${title}" as not done`,
     minutes: (m: number) => `${m} min`,
@@ -127,13 +130,11 @@ const en = {
   } satisfies Record<CategoryId, string>,
   progress: {
     title: "Progress",
-    todayRing: "Today",
-    ringLabel: (done: number, total: number) => `${done} of ${total} done today`,
     headline: (n: number) =>
       n === 0 ? "Start a run today" : n === 1 ? "1 habit on a run" : `${n} habits on a run`,
     consistency: (done: number, total: number, since: string) =>
       `${done} of ${total} planned days done since ${since}`,
-    noHistory: "Tick a few things and your history shows up here.",
+    noHistory: "No ticks yet. Your tally starts with the first one.",
     habits: "Habits",
     noHabits: "Add a repeating task and its streak shows up here.",
     streak: (n: number) => (n === 0 ? "Fresh start" : `${n} in a row`),
@@ -176,7 +177,7 @@ const en = {
     cellNone: (day: string) => `${day}: nothing planned`,
     cellUntracked: (day: string) => `${day}: not tracked`,
     grid: "Tasks done",
-    gridTotal: (n: number) => `${n} in the last year`,
+    yearTotal: (n: number) => `${n === 1 ? "task" : "tasks"} done in the last year`,
     gridLabel: "Tasks done per day in the last year. Arrow keys move between days.",
     gridDay: (day: string, n: number) => `${day}: ${n} ${n === 1 ? "task" : "tasks"} done`,
     less: "Less",
@@ -184,6 +185,7 @@ const en = {
   },
   add: {
     open: "Add a task",
+    short: "Add",
     title: "Add a task",
     editTitle: "Edit task",
     text: "What do you want to do?",
@@ -255,7 +257,7 @@ const en = {
     done: "Done. Going back to the app.",
   },
   toast: {
-    ticked: (t: string) => `"${t}" done`,
+    ticked: (t: string) => `Ticked "${t}"`,
     unticked: (t: string) => `"${t}" back on the list`,
     deleted: (t: string) => `"${t}" deleted`,
     added: (t: string) => `"${t}" added`,
@@ -279,7 +281,7 @@ const ptBR: Strings = {
   },
   today: {
     doFirst: "Faça isto primeiro",
-    nothingLeft: "Tudo feito por hoje. Bom trabalho.",
+    nothingLeft: "Esse é o placar de hoje: tudo marcado.",
     nothingLeftPast: "Nada estava planejado para este dia.",
     todo: "A fazer",
     done: "Feito hoje",
@@ -292,8 +294,8 @@ const ptBR: Strings = {
         inMinutes > 0 ? `Começa às ${time}, em ${inMinutes} min` : `Estava marcada para ${time}`,
       dontMissTwice: (streak: number) =>
         streak > 0
-          ? `Você perdeu da última vez. Fazer hoje mantém sua sequência de ${streak} dias`
-          : "Você perdeu da última vez. Fazer hoje começa uma nova sequência",
+          ? `Ficou de fora da última vez. Marcar hoje mantém sua sequência de ${streak} dias`
+          : "Ficou de fora da última vez. Marcar hoje começa uma nova sequência",
       deadlineToday: "Vence hoje",
       scheduledToday: "Planejada para hoje",
       value: (weight: number, minutes: number) =>
@@ -304,6 +306,9 @@ const ptBR: Strings = {
     yesterday: "Ontem",
     missed: "Perdido",
     ring: (done: number, total: number) => `${done} de ${total} feitas`,
+    tallyTitle: "Placar de hoje",
+    week: "Esta semana",
+    yesterdayTally: (n: number) => `Placar de ontem: ${n}`,
     tick: (title: string) => `Marcar "${title}" como feita`,
     untick: (title: string) => `Marcar "${title}" como não feita`,
     minutes: (m: number) => `${m} min`,
@@ -392,8 +397,6 @@ const ptBR: Strings = {
   },
   progress: {
     title: "Progresso",
-    todayRing: "Hoje",
-    ringLabel: (done: number, total: number) => `${done} de ${total} feitos hoje`,
     headline: (n: number) =>
       n === 0
         ? "Comece uma sequência hoje"
@@ -402,7 +405,7 @@ const ptBR: Strings = {
           : `${n} hábitos em sequência`,
     consistency: (done: number, total: number, since: string) =>
       `${done} de ${total} dias planejados feitos desde ${since}`,
-    noHistory: "Marque algumas tarefas e seu histórico aparece aqui.",
+    noHistory: "Nenhuma marca ainda. O placar começa na primeira.",
     habits: "Hábitos",
     noHabits: "Adicione uma tarefa que se repete e a sequência aparece aqui.",
     streak: (n: number) => (n === 0 ? "Recomeço" : `${n} seguidos`),
@@ -445,7 +448,7 @@ const ptBR: Strings = {
     cellNone: (day: string) => `${day}: nada planejado`,
     cellUntracked: (day: string) => `${day}: sem registro`,
     grid: "Tarefas feitas",
-    gridTotal: (n: number) => `${n} no último ano`,
+    yearTotal: (n: number) => `${n === 1 ? "tarefa feita" : "tarefas feitas"} no último ano`,
     gridLabel: "Tarefas feitas por dia no último ano. As setas movem entre os dias.",
     gridDay: (day: string, n: number) =>
       `${day}: ${n} ${n === 1 ? "tarefa feita" : "tarefas feitas"}`,
@@ -454,6 +457,7 @@ const ptBR: Strings = {
   },
   add: {
     open: "Adicionar tarefa",
+    short: "Novo",
     title: "Adicionar tarefa",
     editTitle: "Editar tarefa",
     text: "O que você quer fazer?",
@@ -525,7 +529,7 @@ const ptBR: Strings = {
     done: "Pronto. Voltando para o app.",
   },
   toast: {
-    ticked: (t: string) => `"${t}" feita`,
+    ticked: (t: string) => `Marcada: "${t}"`,
     unticked: (t: string) => `"${t}" voltou para a lista`,
     deleted: (t: string) => `"${t}" excluída`,
     added: (t: string) => `"${t}" adicionada`,

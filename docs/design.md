@@ -12,8 +12,8 @@ back, add canonical links next to each decision and revise any the references co
 
 ## Decisions
 
-1. **One main action per screen.** Today leads with a single "Do this first" card; the + button is
-   the only floating control. Chosen because every checklist app we know of competes on the
+1. **One main action per screen.** Today leads with a single "Do this first" card; Add is
+   a button in the tab bar, so nothing floats over the list. Chosen because every checklist app we know of competes on the
    tick, not on chrome.
 2. **Two separate lists.** "To do" and "Done today" never mix, so the state of the day reads at a
    glance. Ticking moves a row between them.
@@ -21,19 +21,51 @@ back, add canonical links next to each decision and revise any the references co
    every tick, untick and delete shows an Undo toast.
 4. **Chips over forms.** Quick add is one text field plus chips (category, S/M/L, importance),
    recent titles as one-tap suggestions, and a time field.
-5. **One accent colour** (indigo) for the current tab, selected chips, the ring and the primary
-   card. Everything else is neutral, light and dark follow the system.
+5. **Each colour means one thing** (replaces "one accent colour"; see "Tally's look" below).
 6. **44 px tap targets** for every control; the row's tick area is 56 px.
-7. **Visible status.** A done ring with an accessible "x of y done" label, the reason line under
+7. **Visible status.** The day's tally marks with "x of y done" as text, the reason line under
    the first task, and a "Saved on this phone" line (becomes "Synced" once sync exists).
 8. **His own words** for areas (Work, Routine, Hobby) and categories (Gym, Jiu-jitsu, Work, Study,
    Post on Instagram, Something else).
 9. **Missed is plain, not punishing.** Yesterday shows "Missed" on habits left undone and lets him
    backfill with the same tap. No red, no "lost".
 
+## Tally's look (FOCU-16 plan, "look: tally", "palette: gruvbox")
+
+Replaces decisions 5 and 7. The feeling comes from the name: a tally is a count you keep.
+
+- **Tally marks.** The day count is drawn as marks in groups of five (four strokes and a slash);
+  "x of y done" is the text for screen readers and for eyes. The fifth tick draws the slash once and
+  calls `navigator.vibrate(10)` where it exists; the animation is off with reduced motion. Ticking
+  strikes the title. Habit rows show their run as bundles. The first open of a day says "Yesterday's
+  tally: N" once (kept in `meta.tallyShown`; shown only when N is above zero, so a quiet day is never
+  reported as a zero).
+- **Gruvbox, each colour one meaning.** Night is Gruvbox dark, day Gruvbox light. Yellow means "do
+  this" (the Do this first label, the current tab); green means done and the year grid; orange is
+  reserved for Claude's marks and not used yet. Everything else is ink on paper tones. Buttons and
+  selected chips use the strong ink, not a colour. Light-mode muted text is `#6f6358`, darker than
+  Gruvbox's `#7c6f64`, which reaches only 4.4:1 on the page; `tests/theme.test.ts` holds AA for
+  every pair in both themes.
+- **Type.** Fraunces for the wordmark, date, titles and year total; JetBrains Mono for numbers, times
+  and labels; the system font for body. Both are SIL OFL, latin subset, variable WOFF2 in
+  `src/fonts` (licence beside them), precached by the service worker.
+- **Not an AI-app look.** Flat colours, no gradients or blur, 1.5 px borders, a hard 3 px shadow on
+  Do this first, 6 px corners, no sparkle icons, Claude named in words.
+- **Check.** A 26 px rounded square with a 2 px border in a 44 px target; ticked it fills green and
+  draws its check once.
+- **Tab bar.** Icon over label: a calendar showing today's date, a tag for Areas, a 3×3 grid for
+  Progress; the current tab's icon sits on the yellow block. Add lives in the bar (n still adds).
+- **Today** shows this week's seven squares beside the count (future days dashed, today outlined).
+  **Progress** opens with the year total in big type, then the year grid in the palette's greens;
+  a tapped day shows its tally marks. Untracked days stay hollow (decision 13).
+- **Voice.** Count, don't judge: "Skipped last time", never "lost" or "you broke". pt-BR keeps the
+  same keys in natural phrasing ("Placar de hoje").
+- **Icons.** App and extension icons are one bundle of five in Gruvbox ink on the night background.
+- Paper-and-ink, buddy and plain were not picked and are not built.
+
 ## Progress tab
 
-10. **Lead with what is intact.** Top card: today's ring, "N habits on a run" and "5 of 7 planned
+10. **Lead with what is intact.** Top card: the year total, "N habits on a run" and "5 of 7 planned
     days done since 13 Dec". Habit rows come before charts.
 11. **Forgiving streaks, no "lost".** One missed planned day is allowed; two in a row end the run.
     With one miss already used the row says "At risk · tick it today to keep going". After a break
@@ -50,8 +82,8 @@ back, add canonical links next to each decision and revise any the references co
 16. **Year grid counts, the calendar judges.** "Tasks done" is a GitHub-style grid: 53 weeks,
     Monday first, one square per day shaded by how many tasks were ticked (one-offs included,
     unticks and deleted tasks left out). It never shows a miss; the month calendar below keeps
-    the planned-versus-done view, so the two answer different questions. Shades are four steps of
-    the accent over grey, scaled to the busiest day but never coarser than one task per step;
+    the planned-versus-done view, so the two answer different questions. Shades are five steps of
+    Gruvbox green over grey (`--g0` to `--g4`), scaled to the busiest day but never coarser than one task per step;
     untracked days are hollow, as in decision 13. The grid is one control: it scrolls sideways
     and opens on this week, a tap (or hover with a mouse) picks the nearest square, arrow keys
     move a week or a day, and a line under it reads the picked day ("Monday 14 Dec: 3 tasks

@@ -47,7 +47,7 @@ test("year grid reads out done tasks per day", async ({ page }) => {
   await page.getByRole("button", { name: "Progress" }).click();
   const grid = page.getByRole("region", { name: "Tasks done" });
 
-  await expect(grid.getByText("5 in the last year")).toBeVisible();
+  await expect(grid.locator("#year-total")).toHaveText("5tasks done in the last year");
   await expect(grid.getByText("Wednesday 16 Dec: 0 tasks done")).toBeVisible();
   // Taps land on the grid, which picks the square under them; a hollow square has no fill to hit.
   const tap = async (day: string) => {
@@ -72,6 +72,6 @@ test("ticking Gym on Today adds to the year grid", async ({ page }) => {
   await page.getByRole("button", { name: 'Mark "Gym" as done' }).last().click();
   await page.getByRole("button", { name: "Progress" }).click();
   const grid = page.getByRole("region", { name: "Tasks done" });
-  await expect(grid.getByText("6 in the last year")).toBeVisible();
+  await expect(grid.locator("#year-total")).toHaveText("6tasks done in the last year");
   await expect(grid.getByText("Wednesday 16 Dec: 1 task done")).toBeVisible();
 });

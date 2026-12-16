@@ -7,7 +7,7 @@ import type { SyncState } from "../lib/useSync";
 import { useStrings } from "../strings-context";
 import { Chip } from "./ui";
 
-const field = "min-h-11 rounded-xl border border-line bg-surface px-3";
+const field = "min-h-11 rounded-md border-[1.5px] border-line bg-surface px-3";
 
 export function SettingsSheet({
   open,
@@ -52,11 +52,11 @@ export function SettingsSheet({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col gap-5 overflow-y-auto rounded-t-3xl bg-bg p-5 pb-8">
+        <Dialog.Content className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col gap-5 overflow-y-auto rounded-t-md bg-bg p-5 pb-8">
           <div className="flex items-center justify-between">
             <Dialog.Title className="text-lg font-semibold">{t.settings.title}</Dialog.Title>
             <Dialog.Close
-              className="min-h-11 min-w-11 rounded-full text-muted"
+              className="min-h-11 min-w-11 rounded-md text-muted"
               aria-label={t.add.close}
             >
               ✕

@@ -10,7 +10,7 @@ test("hero shows the reason, Why first lists sources, a cue time moves a routine
   const hero = page.getByRole("region", { name: "Do this first" });
   await expect(hero.getByText("Post on Instagram")).toBeVisible();
   await expect(
-    hero.getByText(/You missed it last time\. Doing it today keeps your 2-day streak/),
+    hero.getByText(/Skipped last time\. Ticking it today keeps your 2-day run/),
   ).toBeVisible();
 
   await hero.getByRole("button", { name: "Why first?" }).click();

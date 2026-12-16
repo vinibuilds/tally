@@ -59,24 +59,17 @@ export function BarChart({
                   y={TOP}
                   width={barW}
                   height={h}
-                  rx="6"
+                  rx="3"
                   fill="none"
                   stroke="var(--muted)"
                   strokeWidth="1.5"
                   strokeDasharray="3 3"
                 />
               ) : (
-                <rect x={x} y={TOP} width={barW} height={h} rx="6" fill="var(--line)" />
+                <rect x={x} y={TOP} width={barW} height={h} rx="3" fill="var(--line)" />
               )}
               {fill > 0 && (
-                <rect
-                  x={x}
-                  y={BASE - fill}
-                  width={barW}
-                  height={fill}
-                  rx="6"
-                  fill="var(--accent)"
-                />
+                <rect x={x} y={BASE - fill} width={barW} height={fill} rx="3" fill="var(--done)" />
               )}
               {b.isCurrent && (
                 <rect
@@ -84,9 +77,9 @@ export function BarChart({
                   y={TOP - 2}
                   width={barW + 4}
                   height={h + 4}
-                  rx="8"
+                  rx="5"
                   fill="none"
-                  stroke="var(--accent)"
+                  stroke="var(--fg)"
                   strokeWidth="1.5"
                 />
               )}
@@ -96,6 +89,7 @@ export function BarChart({
                 textAnchor="middle"
                 fontSize="11"
                 fontWeight="600"
+                fontFamily="var(--font-mono)"
                 fill={b.state === "tracked" ? "var(--fg)" : "var(--muted)"}
               >
                 {top}
@@ -138,8 +132,8 @@ export function Meter({ done, total, label }: { done: number; total: number; lab
       aria-label={label}
       className="block"
     >
-      <rect width="100" height="8" rx="4" fill="var(--line)" />
-      {frac > 0 && <rect width={100 * frac} height="8" rx="4" fill="var(--accent)" />}
+      <rect width="100" height="8" rx="3" fill="var(--line)" />
+      {frac > 0 && <rect width={100 * frac} height="8" rx="3" fill="var(--done)" />}
     </svg>
   );
 }
@@ -180,11 +174,11 @@ export function Glyph({ state }: { state: CellState }) {
     return (
       <svg {...common}>
         <title>{title}</title>
-        <circle cx="7" cy="7" r="6" fill="var(--accent)" />
+        <circle cx="7" cy="7" r="6" fill="var(--done)" />
         <path
           d="M4 7.2l2 2 4-4.4"
           fill="none"
-          stroke="var(--on-accent)"
+          stroke="var(--on-done)"
           strokeWidth="1.6"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -195,8 +189,8 @@ export function Glyph({ state }: { state: CellState }) {
     return (
       <svg {...common}>
         <title>{title}</title>
-        <circle cx="7" cy="7" r="5.6" fill="none" stroke="var(--accent)" strokeWidth="1.4" />
-        <path d="M7 1.4a5.6 5.6 0 0 0 0 11.2z" fill="var(--accent)" />
+        <circle cx="7" cy="7" r="5.6" fill="none" stroke="var(--done)" strokeWidth="1.4" />
+        <path d="M7 1.4a5.6 5.6 0 0 0 0 11.2z" fill="var(--done)" />
       </svg>
     );
   if (state === "missed")
@@ -218,7 +212,7 @@ export function Glyph({ state }: { state: CellState }) {
     return (
       <svg {...common}>
         <title>{title}</title>
-        <circle cx="7" cy="7" r="5.6" fill="none" stroke="var(--accent)" strokeWidth="2" />
+        <circle cx="7" cy="7" r="5.6" fill="none" stroke="var(--fg)" strokeWidth="2" />
       </svg>
     );
   return <span className="block h-3.5" />;

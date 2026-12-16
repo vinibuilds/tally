@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addDays } from "../../lib/day";
 import type { YearGrid as Grid, GridDay, Level } from "../../lib/stats";
 import { useStrings } from "../../strings-context";
+import { TallyMarks } from "../Tally";
 import { fmt } from "./format";
 
 const CELL = 11;
@@ -11,7 +12,7 @@ const TOP = 18;
 /** Room around the outer squares for the picked day's outline. */
 const EDGE = 2;
 const LABELS = 30;
-const OPACITY: Record<Exclude<Level, 0>, number> = { 1: 0.35, 2: 0.55, 3: 0.78, 4: 1 };
+const SHADE = ["var(--g0)", "var(--g1)", "var(--g2)", "var(--g3)", "var(--g4)"];
 const xOf = (col: number) => EDGE + col * PITCH;
 const yOf = (row: number) => TOP + row * PITCH;
 
@@ -40,18 +41,7 @@ function Square({
         strokeOpacity="0.3"
       />
     );
-  if (level === 0) return <rect x={x} y={y} width={CELL} height={CELL} rx="2" fill="var(--line)" />;
-  return (
-    <rect
-      x={x}
-      y={y}
-      width={CELL}
-      height={CELL}
-      rx="2"
-      fill="var(--accent)"
-      fillOpacity={OPACITY[level]}
-    />
-  );
+  return <rect x={x} y={y} width={CELL} height={CELL} rx="2" fill={SHADE[level]} />;
 }
 
 const KEY_STEP: Record<string, number> = {
@@ -141,7 +131,14 @@ export function YearGrid({ grid, locale, today }: { grid: Grid; locale: string; 
           viewBox={`0 0 ${LABELS} ${height}`}
         >
           {[0, 2, 4].map((row) => (
-            <text key={row} x="0" y={yOf(row) + 9} fontSize="10" fill="var(--muted)">
+            <text
+              key={row}
+              x="0"
+              y={yOf(row) + 9}
+              fontSize="10"
+              fontFamily="var(--font-mono)"
+              fill="var(--muted)"
+            >
               {fmt(addDays("2026-12-14", row), locale, { weekday: "short" })}
             </text>
           ))}
@@ -169,7 +166,14 @@ export function YearGrid({ grid, locale, today }: { grid: Grid; locale: string; 
             }}
           >
             {months.map((m) => (
-              <text key={m.col} x={xOf(m.col)} y="11" fontSize="11" fill="var(--muted)">
+              <text
+                key={m.col}
+                x={xOf(m.col)}
+                y="11"
+                fontSize="11"
+                fontFamily="var(--font-mono)"
+                fill="var(--muted)"
+              >
                 {m.text}
               </text>
             ))}
@@ -186,7 +190,7 @@ export function YearGrid({ grid, locale, today }: { grid: Grid; locale: string; 
                         height={CELL + 3}
                         rx="3"
                         fill="none"
-                        stroke="var(--fg)"
+                        stroke="var(--strong)"
                         strokeWidth="1.5"
                       />
                     )}
@@ -197,9 +201,14 @@ export function YearGrid({ grid, locale, today }: { grid: Grid; locale: string; 
           </svg>
         </div>
       </div>
-      <p id="grid-readout" aria-live="polite" className="mt-2 text-sm font-medium">
+      <p id="grid-readout" aria-live="polite" className="mt-2 font-mono text-sm font-medium">
         {readout}
       </p>
+      {shown?.tracked && shown.done > 0 && (
+        <div className="mt-1">
+          <TallyMarks count={shown.done} />
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
           <svg width={CELL} height={CELL} aria-hidden="true">

@@ -28,7 +28,7 @@ import {
 } from "./progress/Charts";
 import { fmt } from "./progress/format";
 import { YearGrid } from "./progress/YearGrid";
-import { Ring } from "./ui";
+import { TallyMarks } from "./Tally";
 
 const RANGES: Range[] = ["week", "month", "year"];
 
@@ -44,9 +44,9 @@ function Section({
   aside?: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="rounded-2xl border border-line bg-surface p-4">
+    <section aria-labelledby={id} className="rounded-md border-[1.5px] border-line bg-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 id={id} className="text-base font-semibold">
+        <h3 id={id} className="font-display text-lg font-semibold">
           {title}
         </h3>
         {aside}
@@ -73,7 +73,6 @@ export function ProgressTab({
   const [range, setRange] = useState<Range>("week");
   const [month, setMonth] = useState(() => monthStart(today));
 
-  const todayTally = tallyDays(ctx, [today]);
   const first = firstTracked(ctx);
   const overall = first ? tallyDays(ctx, daysBetween(first, today)) : null;
   const habits = habitsOf(ctx).map((h) => habitStats(h, ctx));
@@ -91,31 +90,31 @@ export function ProgressTab({
   }[range];
 
   return (
-    <div className="flex flex-col gap-4 pt-2">
+    <div className="flex flex-col gap-4 pt-2 lg:grid lg:grid-cols-2 lg:items-start">
       <h2 className="sr-only">{t.progress.title}</h2>
 
       <section
-        aria-label={t.progress.todayRing}
-        className="flex items-center gap-5 rounded-2xl border border-line bg-surface p-4"
+        aria-labelledby="grid-h"
+        className="lg:col-span-2 rounded-md border-[1.5px] border-line bg-surface p-4"
       >
-        <Ring
-          done={todayTally.done}
-          total={todayTally.planned}
-          size={96}
-          label={t.progress.ringLabel(todayTally.done, todayTally.planned)}
-        />
-        <div className="min-w-0">
-          <p className="text-lg font-semibold">{t.progress.headline(running)}</p>
-          <p className="text-sm text-muted">
-            {overall && overall.resolved > 0 && first
-              ? t.progress.consistency(
-                  overall.done,
-                  overall.resolved,
-                  fmt(first, locale, { day: "numeric", month: "short" }),
-                )
-              : t.progress.noHistory}
-          </p>
-        </div>
+        <h3 id="grid-h" className="sr-only">
+          {t.progress.grid}
+        </h3>
+        <p id="year-total" className="m-0 flex items-baseline gap-3">
+          <span className="font-display text-6xl leading-none font-bold">{grid.total}</span>
+          <span className="font-mono text-sm text-muted">{t.progress.yearTotal(grid.total)}</span>
+        </p>
+        <p className="mt-2 mb-4 text-sm text-muted">
+          {t.progress.headline(running)}
+          {overall && overall.resolved > 0 && first
+            ? ` · ${t.progress.consistency(
+                overall.done,
+                overall.resolved,
+                fmt(first, locale, { day: "numeric", month: "short" }),
+              )}`
+            : ` · ${t.progress.noHistory}`}
+        </p>
+        <YearGrid grid={grid} locale={locale} today={today} />
       </section>
 
       <Section id="habits-h" title={t.progress.habits}>
@@ -127,7 +126,9 @@ export function ProgressTab({
               <li key={h.task.id} aria-label={h.task.title}>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-medium">{h.task.title}</span>
-                  <span className="text-sm font-semibold">{t.progress.streak(h.streak)}</span>
+                  <span className="font-mono text-sm font-semibold">
+                    {t.progress.streak(h.streak)}
+                  </span>
                 </div>
                 <p className="mb-1 text-xs text-muted">
                   {h.atRisk
@@ -138,6 +139,11 @@ export function ProgressTab({
                   {" · "}
                   {t.progress.best(h.best)}
                 </p>
+                {h.streak > 0 && (
+                  <div className="my-1.5">
+                    <TallyMarks count={h.streak} />
+                  </div>
+                )}
                 <Meter
                   done={h.done30}
                   total={h.due30}
@@ -164,10 +170,8 @@ export function ProgressTab({
                 type="button"
                 aria-pressed={range === r}
                 onClick={() => setRange(r)}
-                className={`min-h-11 rounded-full border px-3 text-sm font-medium ${
-                  range === r
-                    ? "border-accent bg-accent text-on-accent"
-                    : "border-line bg-surface text-fg"
+                className={`min-h-11 rounded-md border-[1.5px] px-3 font-mono text-xs font-medium ${
+                  range === r ? "border-strong bg-strong text-bg" : "border-line bg-surface text-fg"
                 }`}
               >
                 {t.progress[r]}
@@ -184,14 +188,6 @@ export function ProgressTab({
       </Section>
 
       <Section
-        id="grid-h"
-        title={t.progress.grid}
-        aside={<span className="text-sm text-muted">{t.progress.gridTotal(grid.total)}</span>}
-      >
-        <YearGrid grid={grid} locale={locale} today={today} />
-      </Section>
-
-      <Section
         id="calendar-h"
         title={monthLabel(month, locale)}
         aside={
@@ -200,7 +196,7 @@ export function ProgressTab({
               type="button"
               aria-label={t.progress.prevMonth}
               onClick={() => setMonth(shiftMonth(month, -1))}
-              className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line"
+              className="grid min-h-11 min-w-11 place-items-center rounded-md border-[1.5px] border-line"
             >
               ‹
             </button>
@@ -208,7 +204,7 @@ export function ProgressTab({
               type="button"
               aria-label={t.progress.nextMonth}
               onClick={() => setMonth(shiftMonth(month, 1))}
-              className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line"
+              className="grid min-h-11 min-w-11 place-items-center rounded-md border-[1.5px] border-line"
             >
               ›
             </button>

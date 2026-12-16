@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { AreasTab } from "./components/AreasTab";
+import { CalendarIcon, GridIcon, PlusIcon, SlidersIcon, TagIcon } from "./components/Icons";
 import { ProgressTab } from "./components/ProgressTab";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { type SheetState, TaskSheet } from "./components/TaskSheet";
@@ -12,6 +13,7 @@ import { ensureSeed } from "./lib/seed";
 import { dictionaries, localeOf } from "./lib/strings";
 import { DEFAULT_SETTINGS } from "./lib/types";
 import { useSync } from "./lib/useSync";
+import { useYesterdayTally } from "./lib/useYesterday";
 import { StringsContext } from "./strings-context";
 
 type Tab = "today" | "areas" | "progress";
@@ -42,6 +44,7 @@ export function App() {
   }, []);
   const today = dayKey(now, settings.dayStart);
 
+  const yesterdayTally = useYesterdayTally(today);
   const [tab, setTab] = useState<Tab>("today");
   const [viewDay, setViewDay] = useState<string | null>(null);
   const shown = viewDay ?? today;
@@ -82,7 +85,7 @@ export function App() {
           <p>{t.error.generic}</p>
           <button
             type="button"
-            className="min-h-12 rounded-xl bg-accent px-6 font-semibold text-on-accent"
+            className="min-h-12 rounded-md bg-strong px-6 font-semibold text-bg"
             onClick={() => {
               setFailed(false);
               setAttempt((a) => a + 1);
@@ -96,15 +99,14 @@ export function App() {
   }
   if (!ready || !stored) return null;
 
-  const tabs: Tab[] = ["today", "areas", "progress"];
   return (
     <StringsContext.Provider value={t}>
       <ToastProvider>
-        <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col">
-          <header className="flex items-center justify-between px-5 pt-5 pb-3">
+        <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col lg:max-w-none">
+          <header className="flex items-center justify-between px-5 pt-5 pb-3 lg:fixed lg:top-0 lg:left-0 lg:z-40 lg:w-60 lg:pt-6">
             <div>
-              <h1 className="text-2xl font-bold">{t.appName}</h1>
-              <p className="text-xs text-muted" role="status" data-sync={sync.status}>
+              <h1 className="font-display text-3xl font-bold">{t.appName}</h1>
+              <p className="font-mono text-xs text-muted" role="status" data-sync={sync.status}>
                 {sync.status === "synced" && t.status.synced}
                 {sync.status === "saved" && t.status.saved}
                 {sync.status === "pending" && t.status.pending}
@@ -113,7 +115,7 @@ export function App() {
                     {t.status.failed}{" "}
                     <button
                       type="button"
-                      className="min-h-11 font-medium text-accent underline"
+                      className="min-h-11 font-medium underline"
                       onClick={sync.retry}
                     >
                       {t.status.retry}
@@ -126,25 +128,13 @@ export function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={t.settings.open}
-              className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-surface"
+              className="grid min-h-11 min-w-11 place-items-center rounded-md border-[1.5px] border-line bg-surface"
             >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="3" />
-                <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
-              </svg>
+              <SlidersIcon />
             </button>
           </header>
 
-          <main className="flex-1 px-5 pb-40">
+          <main className="flex-1 px-5 pb-28 lg:ml-60 lg:pt-8 lg:w-[calc(100%-15rem)] lg:max-w-5xl lg:px-8 lg:pb-12">
             {tab === "today" && (
               <TodayTab
                 tasks={tasks}
@@ -155,6 +145,7 @@ export function App() {
                 viewDay={shown}
                 setViewDay={setViewDay}
                 onEdit={(task) => setSheet({ kind: "edit", task })}
+                yesterdayTally={yesterdayTally}
               />
             )}
             {tab === "areas" && <AreasTab tasks={tasks} settings={settings} />}
@@ -170,30 +161,28 @@ export function App() {
 
           <nav
             aria-label={t.nav}
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
+            className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-60 lg:border-t-0 lg:border-r-[1.5px] lg:pt-28 lg:pb-6"
           >
-            <div className="relative mx-auto flex max-w-xl">
-              {tabs.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={tab === id ? "page" : undefined}
-                  onClick={() => setTab(id)}
-                  className={`min-h-14 flex-1 text-sm font-medium ${tab === id ? "text-accent" : "text-muted"}`}
-                >
-                  {t.tabs[id]}
-                </button>
+            <div className="mx-auto flex max-w-xl items-stretch lg:max-w-none lg:flex-col lg:gap-1 lg:px-3">
+              {(["today", "areas"] as const).map((id) => (
+                <TabButton key={id} id={id} current={tab} onPick={setTab} label={t.tabs[id]}>
+                  {id === "today" ? <CalendarIcon date={Number(today.slice(8))} /> : <TagIcon />}
+                </TabButton>
               ))}
-              {tab === "today" && (
-                <button
-                  type="button"
-                  onClick={() => setSheet({ kind: "add" })}
-                  aria-label={t.add.open}
-                  className="absolute right-4 bottom-[4.25rem] grid size-14 place-items-center rounded-full bg-accent text-3xl leading-none text-on-accent shadow-lg"
-                >
-                  +
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setSheet({ kind: "add" })}
+                aria-label={t.add.open}
+                className="flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-fg lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-2"
+              >
+                <span className="grid size-9 place-items-center rounded-md border-[1.5px] border-strong bg-bg lg:ml-1 shadow-[2px_2px_0_var(--shadow)]">
+                  <PlusIcon />
+                </span>
+                <span className="font-mono text-[11px] font-medium">{t.add.short}</span>
+              </button>
+              <TabButton id="progress" current={tab} onPick={setTab} label={t.tabs.progress}>
+                <GridIcon />
+              </TabButton>
             </div>
           </nav>
 
@@ -214,5 +203,37 @@ export function App() {
         </div>
       </ToastProvider>
     </StringsContext.Provider>
+  );
+}
+
+/** The current tab's icon sits on the yellow block: yellow means "do this", and this is where you are. */
+function TabButton({
+  id,
+  current,
+  onPick,
+  label,
+  children,
+}: {
+  id: Tab;
+  current: Tab;
+  onPick: (id: Tab) => void;
+  label: string;
+  children: ReactNode;
+}) {
+  const on = current === id;
+  return (
+    <button
+      type="button"
+      aria-current={on ? "page" : undefined}
+      onClick={() => onPick(id)}
+      className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-2 ${on ? "text-fg" : "text-muted"}`}
+    >
+      <span
+        className={`grid h-9 w-11 place-items-center rounded-md ${on ? "bg-accent text-on-accent" : ""}`}
+      >
+        {children}
+      </span>
+      <span className="font-mono text-[11px] font-medium">{label}</span>
+    </button>
   );
 }

@@ -7,8 +7,8 @@ export function AreasTab({ tasks, settings }: { tasks: Task[]; settings: Setting
   const t = useStrings();
   const live = tasks.filter((x) => x.deletedAt === null);
   return (
-    <div className="flex flex-col gap-6">
-      <p className="text-muted">{t.areasTab.intro}</p>
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start">
+      <p className="text-muted lg:col-span-3">{t.areasTab.intro}</p>
       {AREAS.map((area) => {
         const cats = CATEGORIES.filter((c) => settings.categoryAreas[c] === area);
         return (
@@ -21,7 +21,7 @@ export function AreasTab({ tasks, settings }: { tasks: Task[]; settings: Setting
               {cats.map((c) => {
                 const mine = live.filter((x) => x.category === c);
                 return (
-                  <li key={c} className="rounded-xl border border-line bg-surface p-3">
+                  <li key={c} className="rounded-md border-[1.5px] border-line bg-surface p-3">
                     <div className="font-medium">{t.categories[c]}</div>
                     <div className="text-xs text-muted">
                       {mine.length > 0 ? mine.map((x) => x.title).join(" · ") : t.areasTab.noTasks}

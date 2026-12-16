@@ -14,7 +14,7 @@ export function WhySheet({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-bg p-5 pb-8">
+        <Dialog.Content className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-t-md bg-bg p-5 pb-8">
           <Dialog.Title className="text-lg font-semibold">{t.today.whyTitle}</Dialog.Title>
           <Dialog.Description className="mt-2 text-muted">{w.intro}</Dialog.Description>
           <ol className="mt-4 flex flex-col gap-3">
@@ -22,7 +22,7 @@ export function WhySheet({
               <li key={s.title} className="flex gap-3">
                 <span
                   aria-hidden="true"
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-semibold text-on-accent"
+                  className="grid size-8 shrink-0 place-items-center rounded-md bg-strong font-semibold text-bg"
                 >
                   {i + 1}
                 </span>
@@ -45,7 +45,7 @@ export function WhySheet({
                     href={s.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-accent underline"
+                    className="font-medium underline"
                   >
                     {s.cite}
                   </a>
@@ -56,7 +56,7 @@ export function WhySheet({
               </li>
             ))}
           </ul>
-          <Dialog.Close className="mt-5 min-h-12 w-full rounded-xl bg-accent font-semibold text-on-accent">
+          <Dialog.Close className="mt-5 min-h-12 w-full rounded-md bg-strong font-semibold text-bg">
             {w.close}
           </Dialog.Close>
         </Dialog.Content>
