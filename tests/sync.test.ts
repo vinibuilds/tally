@@ -19,9 +19,10 @@ import { createStandIn, type StandIn } from "./support/standin";
 
 let server: StandIn;
 let n = 0;
+// Starting PGlite (Postgres in WASM) took over the 10 s default once the machine was busy.
 beforeAll(async () => {
   server = await createStandIn();
-});
+}, 60_000);
 afterAll(() => server.pg.close());
 
 /** A device that talks to the server through the real request handler, bearing a real signed token. */

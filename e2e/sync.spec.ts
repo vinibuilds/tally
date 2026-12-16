@@ -2,10 +2,12 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 
 // Intent (FOCU-2 sync): one journey across two browser contexts. The test session below stands in
 // for a Google or GitHub sign-in; the server checks its signature exactly as it would a Supabase token.
-async function signedInDevice(browser: Browser): Promise<Page> {
+async function signedInDevice(
+  browser: Browser,
+  owner: { id: string; token: string },
+): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const token = process.env.E2E_TOKEN ?? "";
   await page.addInitScript(
     ([jwt, id]) => {
       localStorage.setItem(
@@ -27,7 +29,7 @@ async function signedInDevice(browser: Browser): Promise<Page> {
         }),
       );
     },
-    [token, process.env.E2E_USER_ID ?? ""],
+    [owner.token, owner.id],
   );
   await page.goto("/");
   // Offline reloads need the service worker to control the page.
@@ -41,9 +43,12 @@ async function signedInDevice(browser: Browser): Promise<Page> {
 
 const status = (page: Page) => page.locator("[data-sync]");
 
-test("two phones: offline edits survive, then both show everything", async ({ browser }) => {
-  const a = await signedInDevice(browser);
-  const b = await signedInDevice(browser);
+test("two phones: offline edits survive, then both show everything", async ({
+  browser,
+}, testInfo) => {
+  const owner = JSON.parse(process.env.E2E_USERS ?? "[]")[testInfo.repeatEachIndex];
+  const a = await signedInDevice(browser, owner);
+  const b = await signedInDevice(browser, owner);
   await expect(status(a)).toHaveText("Synced");
   await expect(status(b)).toHaveText("Synced");
 
