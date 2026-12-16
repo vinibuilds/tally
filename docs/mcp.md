@@ -1,7 +1,7 @@
 # Claude connector (MCP)
 
-Focus runs a remote MCP server (Streamable HTTP) at `/api/mcp` on the same Vercel site as the app. It lets
-Claude Code, claude.ai connectors and other MCP clients work with the owner's tasks. It touches Focus data only.
+Tally runs a remote MCP server (Streamable HTTP) at `/api/mcp` on the same Vercel site as the app. It lets
+Claude Code, claude.ai connectors and other MCP clients work with the owner's tasks. It touches Tally data only.
 
 ## Sign-in: OAuth 2.1 through Supabase Auth
 

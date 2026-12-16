@@ -150,6 +150,10 @@ describe("tools", () => {
   });
   afterAll(() => client.close());
 
+  it("introduces itself to Claude as Tally", () => {
+    expect(client.getServerVersion()?.name).toBe("tally");
+  });
+
   it("lists the nine tools, each saying what it changes", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
@@ -166,7 +170,7 @@ describe("tools", () => {
     const reads = ["list_today", "what_next", "list_tasks", "get_task", "get_progress"];
     for (const tool of tools) {
       expect(tool.description).toContain(
-        reads.includes(tool.name) ? "Changes nothing." : "Changes Focus data only.",
+        reads.includes(tool.name) ? "Changes nothing." : "Changes Tally data only.",
       );
       expect(tool.annotations?.readOnlyHint).toBe(reads.includes(tool.name));
     }

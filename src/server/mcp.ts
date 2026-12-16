@@ -28,7 +28,7 @@ export function mcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {
         readPicture: deps.readPicture,
         now: deps.now ?? (() => new Date()),
       }),
-    { serverInfo: { name: "focus", version: "1.0.0" } },
+    { serverInfo: { name: "tally", version: "1.0.0" } },
   );
   return withMcpAuth(
     tools,

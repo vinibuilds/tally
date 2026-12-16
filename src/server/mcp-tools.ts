@@ -193,7 +193,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     {
       title: "List today's tasks",
       description:
-        "Lists everything planned for today in Focus, in the order Focus would do it, with the reason for each position, plus what is already done today. Changes nothing. Optional area filter: work, routine or hobby.",
+        "Lists everything planned for today in Tally, in the order Tally would do it, with the reason for each position, plus what is already done today. Changes nothing. Optional area filter: work, routine or hobby.",
       inputSchema: z.strictObject({ area: area.optional() }),
       annotations: read,
     },
@@ -214,7 +214,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     {
       title: "What to do next",
       description:
-        "Says which single task to do first right now, with the reason, using Focus's four-step order (fixed time soon, don't miss twice, due today, most value per minute), and the next three under after. Changes nothing.",
+        "Says which single task to do first right now, with the reason, using Tally's four-step order (fixed time soon, don't miss twice, due today, most value per minute), and the next three under after. Changes nothing.",
       inputSchema: z.strictObject({}),
       annotations: read,
     },
@@ -237,7 +237,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     {
       title: "List tasks",
       description:
-        "Lists tasks stored in Focus, newest first, at most 200. status open (default) means not deleted and not finished; done means a one-off task that was ticked; deleted; or all. Changes nothing.",
+        "Lists tasks stored in Tally, newest first, at most 200. status open (default) means not deleted and not finished; done means a one-off task that was ticked; deleted; or all. Changes nothing.",
       inputSchema: z.strictObject({
         area: area.optional(),
         status: z.enum(["open", "done", "deleted", "all"]).optional(),
@@ -320,7 +320,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     {
       title: "Add a task",
       description:
-        "Creates a new task in Focus with source claude. It shows up on the person's phone after the next sync. Give weekdays (0 = Sunday … 6 = Saturday) to repeat it; otherwise it is planned once on day (default today). Changes Focus data only.",
+        "Creates a new task in Tally with source claude. It shows up on the person's phone after the next sync. Give weekdays (0 = Sunday … 6 = Saturday) to repeat it; otherwise it is planned once on day (default today). Changes Tally data only.",
       inputSchema: z.strictObject({
         title,
         category: category.optional(),
@@ -375,7 +375,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     {
       title: "Update a task",
       description:
-        "Changes the given fields of one existing task in Focus: title, notes, effort, importance, deadline (null removes it) or project (null removes it). Fields you leave out stay as they are. Changes Focus data only.",
+        "Changes the given fields of one existing task in Tally: title, notes, effort, importance, deadline (null removes it) or project (null removes it). Fields you leave out stay as they are. Changes Tally data only.",
       inputSchema: z.strictObject({
         id: z.string().min(1).max(100),
         title: title.optional(),
@@ -419,7 +419,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     {
       title: "Complete a task",
       description:
-        "Ticks one task as done for today in Focus, with an optional note about what was done. Does nothing if it is already ticked today. Changes Focus data only.",
+        "Ticks one task as done for today in Tally, with an optional note about what was done. Does nothing if it is already ticked today. Changes Tally data only.",
       inputSchema: z.strictObject({
         id: z.string().min(1).max(100),
         note: z.string().max(1000).optional(),
@@ -464,7 +464,7 @@ export function registerFocusTools(server: McpServer, ctx: ToolContext) {
     {
       title: "Log progress on a task",
       description:
-        "Saves a progress note on a task without ticking it, for work that is under way. Notes show in get_task and get_progress. Changes Focus data only.",
+        "Saves a progress note on a task without ticking it, for work that is under way. Notes show in get_task and get_progress. Changes Tally data only.",
       inputSchema: z.strictObject({
         id: z.string().min(1).max(100),
         note: z.string().trim().min(1).max(1000),
