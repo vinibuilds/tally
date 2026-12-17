@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isTimeZone } from "../lib/day";
 import { db } from "../lib/db";
-import { saveSettings } from "../lib/repo";
+import { requestAccountDeletion, saveSettings, undoAccountDeletion } from "../lib/repo";
 import { localeOf } from "../lib/strings";
 import { supabase } from "../lib/supabase";
 import { exportData } from "../lib/sync";
@@ -41,6 +42,17 @@ export function SettingsSheet({
     // iPhone Safari fetches the file only after its download prompt is confirmed.
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   };
+  const [zone, setZone] = useState(settings.timeZone ?? "");
+  useEffect(() => setZone(settings.timeZone ?? ""), [settings.timeZone]);
+  const zoneBad = zone !== "" && !isTimeZone(zone);
+  const zones = Intl.supportedValuesOf?.("timeZone") ?? [];
+  const daysLeft =
+    settings.deletionRequestedAt == null
+      ? null
+      : Math.max(
+          1,
+          Math.ceil((settings.deletionRequestedAt + 7 * 86_400_000 - Date.now()) / 86_400_000),
+        );
   const address = `${window.location.origin}/api/mcp`;
   const [copied, setCopied] = useState(false);
   const [disconnect, setDisconnect] = useState<"idle" | "busy" | "done" | "none" | "failed">(
@@ -126,6 +138,35 @@ export function SettingsSheet({
                     t.settings.peakTo,
                   )}
                 </fieldset>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="set-timezone" className={label}>
+                    {t.settings.timeZone}
+                  </label>
+                  <input
+                    id="set-timezone"
+                    list="time-zones"
+                    className={field}
+                    value={zone}
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    aria-invalid={zoneBad}
+                    onChange={(e) => {
+                      setZone(e.target.value);
+                      if (isTimeZone(e.target.value)) save({ timeZone: e.target.value });
+                    }}
+                  />
+                  <datalist id="time-zones">
+                    {zones.map((z) => (
+                      <option key={z} value={z} />
+                    ))}
+                  </datalist>
+                  <p
+                    className={`text-xs ${zoneBad ? "" : "text-muted"}`}
+                    role={zoneBad ? "alert" : undefined}
+                  >
+                    {zoneBad ? t.settings.timeZoneBad : t.settings.timeZoneHelp}
+                  </p>
+                </div>
               </div>
               <fieldset className="card m-0 flex flex-wrap gap-2 p-4">
                 <legend className="sr-only">{t.settings.language}</legend>
@@ -244,6 +285,30 @@ export function SettingsSheet({
                 <Chip onClick={download}>{t.settings.export}</Chip>
                 <p className="text-xs text-muted">{t.settings.exportHelp}</p>
               </section>
+              {sync.email !== null && (
+                <section className="card flex flex-col items-start gap-2.5 p-4" data-delete-account>
+                  {daysLeft === null ? (
+                    <Chip onClick={() => requestAccountDeletion(settings)}>
+                      {t.settings.deleteAccount}
+                    </Chip>
+                  ) : (
+                    <p className="flex items-center gap-1 text-sm font-medium" role="status">
+                      {t.settings.deleting(daysLeft)} ·
+                      <button
+                        type="button"
+                        className="min-h-11 px-1 underline"
+                        onClick={() => undoAccountDeletion(settings)}
+                      >
+                        {t.settings.undoDelete}
+                      </button>
+                    </p>
+                  )}
+                  <p className="text-xs text-muted">{t.settings.deleteAccountHelp}</p>
+                </section>
+              )}
+              <a className="min-h-11 text-sm text-muted underline" href="/privacy">
+                {t.settings.privacy}
+              </a>
             </div>
           </div>
         </Dialog.Content>
