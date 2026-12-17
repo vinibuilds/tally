@@ -46,8 +46,36 @@ listed without one).
   whose `user_id` is their own `auth.uid()`. The function runs each request as the `authenticated`
   role with the caller's claims, so the policy applies even if a query forgot its filter.
 - The function verifies the Supabase JWT (HS256 with `SUPABASE_JWT_SECRET`, otherwise the project's
-  JWKS). `FOCUS_ALLOWED_EMAILS` (comma separated) restricts it to the owner. Also turn off
-  "Allow new users to sign up" in Supabase once the owner has signed in.
+  JWKS). Any signed-in account passes: sign-ups are open, so isolation rests only on row-level security, which
+  runs every request as the `authenticated` role with the caller's claims. `tests/open-sign-up.test.ts` runs two
+  strangers through `/api/sync` and `/api/mcp` and checks neither reads, changes or undoes the other's rows.
+  Supabase Auth's own sign-in and sign-up rate limits stay on.
+
+## Open sign-up
+
+Anyone can make an account (Google or GitHub), and the app works with no account too. When the build has sync and a
+device holds no session, the first screen asks to sign in; "Not now" keeps the device on its own (`tally.skipSignIn`
+in local storage), and a signed-in device reads its stored session without a network, so it opens offline.
+
+**Limits per person**, answered with plain-word errors (`src/server/limits.ts`): 20,000 records (new ones past it
+are refused, existing ones still change), 1 MB per request (`/api/sync` and `/api/mcp`), 60 sync requests a minute
+(counted in `focus.sync_hits`, migration `0004`). Pictures keep their own 25 MB cap.
+
+**Time zone.** Each person's IANA zone is the `timeZone` field of their synced settings, read from the device
+(`Intl`) the first time and editable in Settings. The MCP server computes "today" and the 4:00 day start in it
+(`wallClockIn`, `src/lib/day.ts`); a missing or unknown zone reads as UTC. The server no longer sets `TZ`, and
+`FOCUS_TIMEZONE` is gone. The app itself keeps using the device's own clock.
+
+**Deleting an account.** Settings, next to Export my data, sets `deletionRequestedAt` in the synced settings and
+shows "Deleting in 7 days · Undo" (no confirm dialog; Undo sets it back to null). A Vercel cron (daily, 03:00 UTC,
+`/api/delete-accounts`, declared in `scripts/deploy.mjs`) finds accounts asked at least 7 days ago, removes their folder in
+the `pictures` bucket through the Storage API, then deletes the auth user through the admin API; their rows go with it
+(`on delete cascade`). An account whose pictures cannot be removed is kept and tried again the next day. The job needs
+`SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` (Vercel sends the secret as a bearer token) in the function environment;
+the service-role key bypasses every policy, so it goes nowhere else. The device's own copy stays until the person clears it.
+
+**Privacy page.** `/privacy` (`src/components/PrivacyPage.tsx`, words in `strings.ts`) says what is kept, where, who
+sees it, and how to export and delete. It is linked from the sign-in screen and Settings.
 
 ## Live setup (crew work, after merge)
 
@@ -57,11 +85,14 @@ The crew does this; the owner only signs in to Supabase, GitHub and Google and c
    The table lives in the `focus` schema, which the public Data API does not expose.
 2. Enable the Google and GitHub providers with OAuth apps whose callback is
    `https://<project>.supabase.co/auth/v1/callback` (made in the task browser after a sign-in handoff),
-   set the Site URL and redirect list under URL Configuration (see "The address" below), and switch sign-ups off once the owner is in.
+   set the Site URL and redirect list under URL Configuration (see "The address" below), and leave sign-ups on
+   (Authentication, Sign In / Providers, "Allow new users to sign up"). Publish the Google Cloud OAuth app (OAuth consent
+   screen, publishing status "In production") with basic scopes only (email, profile, openid): in Testing, Google
+   refuses everyone but listed test users.
 3. Deploy with these in the environment, kept in Infinitary secrets and never printed:
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public, baked into the build; the deploy stops without them),
    and for the function `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address, with no `sslmode` or `sslrootcert` parameter: they would replace the pinned CA),
-   `FOCUS_ALLOWED_EMAILS` (the function refuses every account while it is empty) and, for a project that
+   `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` (the account-deletion cron) and, for a project that
    still uses the shared JWT secret, `SUPABASE_JWT_SECRET`. `pnpm deploy:vercel` bundles the functions in `api/` (sync, and the MCP server described in `docs/mcp.md`),
    uploads the function variables and deploys.
 4. Live proof: sign in on the deployed site, and again from the installed home-screen app on the phone,

@@ -14,8 +14,7 @@ Supabase Auth is the authorization server; the function only checks the token it
    which redirects to **`/oauth/consent`** in the Focus app (`src/components/ConsentPage.tsx`). The owner signs in
    with Google or GitHub if needed and presses **Allow**.
 4. The client sends the access token. `src/server/mcp.ts` verifies it with the same rules as the sync API (signature,
-   issuer, `FOCUS_ALLOWED_EMAILS`): `401` for a missing, bad or expired token, `403` for a valid sign-in whose address
-   is not allowed. Every query then runs as that user, so row-level security applies as it does for sync.
+   issuer): `401` for a missing, bad or expired token. Any signed-in account is let in. Every query then runs as that user, so row-level security applies as it does for sync.
 
 ## One-time Supabase setup (crew work, after merge)
 
@@ -23,8 +22,7 @@ In the Supabase dashboard, under **Authentication, OAuth Server**: enable the OA
 registration, and set the **authorization path** to `/oauth/consent` with the site URL as the Focus address. Add
 `https://<site>/**` to the redirect allow list so the consent page can send the owner through sign-in and back.
 
-Deploy variables: those in [sync.md](sync.md), plus `FOCUS_TIMEZONE` (an IANA name such as `Europe/Berlin`; the day
-starts at 4:00 in this zone, and it defaults to `UTC`) and, only behind a proxy that hides the host, `FOCUS_SITE_URL` (the public address, with no trailing
+Deploy variables: those in [sync.md](sync.md) and, only behind a proxy that hides the host, `FOCUS_SITE_URL` (the public address, with no trailing
 slash). Vercel passes the host on its own, and setting it pins the resource to that one address.
 
 ## Tools
@@ -66,6 +64,6 @@ no screen counts it as a tick.
 ## Tests
 
 `tests/mcp.test.ts` runs the real handler on an HTTP server over PGlite and calls every tool through the MCP SDK
-client, including calls with no token, a bad one, an expired one and an address off the allow list.
+client, including calls with no token, a bad one, an expired one and a stranger's account (which is let in, and sees only its own rows).
 `e2e/consent.spec.ts` drives the consent page with Supabase's endpoints stood in. Not covered locally: Supabase's own
 OAuth server and a real Claude client; check those once after deploy by adding the connector and calling `what_next`.
