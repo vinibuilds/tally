@@ -4,17 +4,22 @@ import { AreasTab } from "./components/AreasTab";
 import { CalendarIcon, GridIcon, PlusIcon, SlidersIcon, TagIcon } from "./components/Icons";
 import { ProgressTab } from "./components/ProgressTab";
 import { SettingsSheet } from "./components/SettingsSheet";
+import { SignInScreen } from "./components/SignInScreen";
 import { type SheetState, TaskSheet } from "./components/TaskSheet";
 import { ToastProvider } from "./components/Toasts";
 import { TodayTab } from "./components/TodayTab";
-import { dayKey, dayLabel } from "./lib/day";
+import { dayKey, dayLabel, deviceTimeZone } from "./lib/day";
 import { db } from "./lib/db";
+import { saveSettings } from "./lib/repo";
 import { ensureSeed } from "./lib/seed";
 import { dictionaries, localeOf } from "./lib/strings";
 import { DEFAULT_SETTINGS } from "./lib/types";
 import { useSync } from "./lib/useSync";
 import { useYesterdayTally } from "./lib/useYesterday";
 import { StringsContext } from "./strings-context";
+
+/** Set when the person chose to keep going without an account on this device. */
+const SKIP_KEY = "tally.skipSignIn";
 
 type Tab = "today" | "areas" | "progress";
 
@@ -53,6 +58,13 @@ export function App() {
   const shown = viewDay ?? today;
   const [sheet, setSheet] = useState<SheetState>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Claude has no clock of the person's own, so their zone is stored once, from this device, and stays editable.
+  useEffect(() => {
+    if (stored && !stored.timeZone) saveSettings(stored, { timeZone: deviceTimeZone() });
+  }, [stored]);
+
+  const [skipped, setSkipped] = useState(() => localStorage.getItem(SKIP_KEY) === "1");
 
   useEffect(() => {
     document.documentElement.lang = settings.language === "pt-BR" ? "pt-BR" : "en";
@@ -101,6 +113,21 @@ export function App() {
     );
   }
   if (!ready || !stored) return null;
+
+  // Waits for the stored session, which a signed-in device reads without a network, so it opens offline.
+  if (sync.available && !sync.loaded) return null;
+  if (sync.available && sync.email === null && !skipped)
+    return (
+      <StringsContext.Provider value={t}>
+        <SignInScreen
+          signIn={sync.signIn}
+          onSkip={() => {
+            localStorage.setItem(SKIP_KEY, "1");
+            setSkipped(true);
+          }}
+        />
+      </StringsContext.Provider>
+    );
 
   return (
     <StringsContext.Provider value={t}>

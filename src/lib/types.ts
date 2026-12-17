@@ -124,6 +124,10 @@ export interface Settings {
   peakEnd: string;
   language: Language;
   categoryAreas: Record<CategoryId, Area>;
+  /** IANA zone (such as "Europe/Berlin") the person lives in. Read from the device once, then editable; Claude's "today" uses it. */
+  timeZone?: string;
+  /** When the person asked to delete the account; the account goes 7 days later. Null or absent: not asked. */
+  deletionRequestedAt?: number | null;
   /** When the settings last changed. Absent on a never-edited default, whose fields sync at time 0 and lose to any edit. */
   updatedAt?: number;
 }

@@ -10,6 +10,7 @@ import {
   type Task,
 } from "../lib/types";
 import { actAs, type Sql, type Store, writeChange } from "./handler";
+import { assertRoomIfGrew } from "./limits";
 
 export interface FocusData {
   tasks: Task[];
@@ -29,7 +30,9 @@ export function asUser<T>(
 ): Promise<T> {
   return store.transaction(async (sql) => {
     await actAs(sql, claims);
-    return fn(sql);
+    const result = await fn(sql);
+    await assertRoomIfGrew(sql);
+    return result;
   });
 }
 

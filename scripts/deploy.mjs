@@ -41,6 +41,8 @@ writeFileSync(
   ".vercel/output/config.json",
   JSON.stringify({
     version: 3,
+    // Deletes the accounts whose 7 days are up. Hobby plans allow a daily run at most.
+    crons: [{ path: "/api/delete-accounts", schedule: "0 3 * * *" }],
     routes: [
       {
         src: "/(sw\\.js|registerSW\\.js|manifest\\.webmanifest|index\\.html)",
@@ -93,8 +95,8 @@ for (const key of [
   "DATABASE_URL",
   "SUPABASE_URL",
   "SUPABASE_JWT_SECRET",
-  "FOCUS_ALLOWED_EMAILS",
-  "FOCUS_TIMEZONE",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "CRON_SECRET",
   "FOCUS_SITE_URL",
 ]) {
   const value = process.env[key];

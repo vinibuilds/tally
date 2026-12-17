@@ -122,18 +122,12 @@ describe("refused calls", () => {
     }
     expect(await recordCount()).toBe(before);
   });
-
-  it("answers 403 for a valid sign-in whose address is not allowed", async () => {
-    const stranger = await standIn.tokenFor(crypto.randomUUID(), "stranger@example.com");
-    const res = await rawCall({ authorization: `Bearer ${stranger}` });
-    expect(res.status).toBe(403);
-  });
 });
 
 describe("discovery", () => {
   it("names Supabase Auth as the authorization server", async () => {
     const issuer = "https://abc.supabase.co/auth/v1";
-    const res = metadataHandler({ allowedEmails: [], issuer })(
+    const res = metadataHandler({ issuer })(
       new Request("https://focus.test/.well-known/oauth-protected-resource"),
     );
     expect(await res.json()).toMatchObject({

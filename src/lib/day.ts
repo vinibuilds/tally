@@ -44,3 +44,36 @@ export function dayLabel(key: string, locale: string): string {
     timeZone: "UTC",
   }).format(utc(key));
 }
+
+/** The device's own IANA zone, such as "Europe/Berlin"; "UTC" where the browser will not say. */
+export function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+export function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return zone.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The wall clock in an IANA zone, as a Date whose local fields read that clock. The server has no
+ * person's clock of its own, so "today" for Claude is worked out in the zone their settings hold.
+ * A missing or unknown zone reads as UTC.
+ */
+export function wallClockIn(d: Date, zone: string | undefined): Date {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone && isTimeZone(zone) ? zone : "UTC",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+  }).formatToParts(d);
+  const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"));
+}

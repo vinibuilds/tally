@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { JWTPayload } from "jose";
 import { z } from "zod";
-import { dayKey, minutesOfDay } from "../lib/day";
+import { dayKey, minutesOfDay, wallClockIn } from "../lib/day";
 import { rank } from "../lib/rank";
 import { reasonLine } from "../lib/reason";
 import { activeCompletion, isDueOn } from "../lib/recurrence";
@@ -23,6 +23,7 @@ import {
 } from "../lib/types";
 import { asUser, change, type FocusData, loadAll, writeChange } from "./focus-data";
 import type { Sql, Store } from "./handler";
+import { LimitError } from "./limits";
 
 /** Reads one picture's bytes from the private bucket as the signed-in person. Null when it is not there. */
 export type PictureReader = (args: {
@@ -136,8 +137,8 @@ function view(task: Task) {
 
 function moment(ctx: ToolContext, data: FocusData) {
   const now = ctx.now();
-  const today = dayKey(now, data.settings.dayStart);
-  return { now, today, nowMinutes: minutesOfDay(now) };
+  const clock = wallClockIn(now, data.settings.timeZone);
+  return { now, today: dayKey(clock, data.settings.dayStart), nowMinutes: minutesOfDay(clock) };
 }
 
 function todayList(data: FocusData, when: ReturnType<typeof moment>, only?: Area) {
@@ -221,7 +222,7 @@ function guardWith<A, C extends CallContext>(
       await touch(tools.store, claims, tools.now().getTime());
       return reply(await run(args, claims, ctx.http?.authInfo?.token ?? ""));
     } catch (e) {
-      if (e instanceof ToolError) return fail(e.message);
+      if (e instanceof ToolError || e instanceof LimitError) return fail(e.message);
       throw e;
     }
   };

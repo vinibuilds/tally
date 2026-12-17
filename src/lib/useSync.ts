@@ -10,10 +10,13 @@ export type SyncStatus = "saved" | "pending" | "synced" | "failed";
 export interface SyncState {
   /** False when this build has no Supabase address, so sign-in is not offered. */
   available: boolean;
+  /** The stored session has been read (it comes from this device, so it works offline). */
+  loaded: boolean;
   email: string | null;
   userId: string | null;
   status: SyncStatus;
-  signIn: (provider: "google" | "github") => void;
+  /** Resolves false when the sign-in could not start; on success the browser leaves for the provider. */
+  signIn: (provider: "google" | "github") => Promise<boolean>;
   signOut: () => void;
   retry: () => void;
 }
@@ -22,6 +25,7 @@ const RETRY_MS = 60_000;
 
 export function useSync(): SyncState {
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [synced, setSynced] = useState(false);
   const [failed, setFailed] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -33,7 +37,10 @@ export function useSync(): SyncState {
     if (!supabase) return;
     const take = (s: { user: { id: string; email?: string } } | null) =>
       setUser(s ? { id: s.user.id, email: s.user.email ?? "" } : null);
-    supabase.auth.getSession().then(({ data }) => take(data.session));
+    supabase.auth.getSession().then(({ data }) => {
+      take(data.session);
+      setLoaded(true);
+    });
     const { data } = supabase.auth.onAuthStateChange((_event, s) => take(s));
     return () => data.subscription.unsubscribe();
   }, []);
@@ -99,12 +106,17 @@ export function useSync(): SyncState {
 
   return {
     available: supabase !== null,
+    loaded,
     email: user?.email ?? null,
     userId: user?.id ?? null,
     status,
-    signIn: (provider) => {
-      supabase?.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
-    },
+    signIn: (provider) =>
+      supabase
+        ? supabase.auth
+            .signInWithOAuth({ provider, options: { redirectTo: window.location.origin } })
+            .then(({ error }) => !error)
+            .catch(() => false)
+        : Promise.resolve(false),
     signOut: () => {
       supabase?.auth.signOut();
       setSynced(false);

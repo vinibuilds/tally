@@ -151,6 +151,12 @@ export async function saveSettings(
   });
 }
 
+/** Asks for the account to be deleted; a daily job on the server does it 7 days later. Undo sets it back to null. */
+export const requestAccountDeletion = (current: Settings, db: FocusDb = defaultDb) =>
+  saveSettings(current, { deletionRequestedAt: Date.now() }, db);
+export const undoAccountDeletion = (current: Settings, db: FocusDb = defaultDb) =>
+  saveSettings(current, { deletionRequestedAt: null }, db);
+
 export async function moveCategory(category: CategoryId, area: Area, db: FocusDb = defaultDb) {
   await db.transaction("rw", db.settings, db.tasks, db.outbox, async () => {
     const s = await db.settings.get("main");

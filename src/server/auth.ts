@@ -6,13 +6,11 @@ export interface AuthConfig {
   /** Newer projects publish public keys; this is `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`. */
   jwksUrl?: string;
   issuer?: string;
-  /** Lower-case addresses allowed in. Empty refuses everyone: Supabase leaves sign-ups on by default. */
-  allowedEmails: string[];
 }
 
 export class AuthError extends Error {
   constructor(
-    readonly status: 401 | 403,
+    readonly status: 401,
     message: string,
   ) {
     super(message);
@@ -25,16 +23,15 @@ export function authConfigFromEnv(env: Record<string, string | undefined>): Auth
     jwtSecret: env.SUPABASE_JWT_SECRET || undefined,
     jwksUrl: url ? `${url}/auth/v1/.well-known/jwks.json` : undefined,
     issuer: url ? `${url}/auth/v1` : undefined,
-    allowedEmails: (env.FOCUS_ALLOWED_EMAILS ?? "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean),
   };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Returns the verified claims, or throws AuthError. The claims later drive row-level security. */
+/**
+ * Returns the verified claims, or throws AuthError. Any signed-in account passes: what one person can
+ * reach is decided by row-level security on their own claims, never by who they are.
+ */
 export async function verifyBearer(
   header: string | null,
   config: AuthConfig,
@@ -61,8 +58,5 @@ export async function verifyBearer(
   }
   if (payload.role !== "authenticated" || !payload.sub || !UUID.test(payload.sub))
     throw new AuthError(401, "not a signed-in user");
-  const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
-  if (!config.allowedEmails.includes(email))
-    throw new AuthError(403, "this account is not allowed");
   return payload as JWTPayload & { sub: string };
 }

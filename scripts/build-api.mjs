@@ -2,7 +2,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 
-const functions = ["sync", "mcp", "oauth-protected-resource"];
+const functions = ["sync", "mcp", "oauth-protected-resource", "delete-accounts"];
 for (const name of functions) {
   const out = `.vercel/output/functions/api/${name}.func`;
   rmSync(out, { recursive: true, force: true });

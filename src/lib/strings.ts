@@ -265,6 +265,50 @@ const en = {
     notConfigured: "Sign-in isn't set up in this build.",
     export: "Export my data",
     exportHelp: "Saves everything on this device as a JSON file.",
+    timeZone: "Your time zone",
+    timeZoneHelp: "Claude counts your day in this zone. Tally filled it in from this device.",
+    timeZoneBad: "That isn't a time zone name. Try one like Europe/Berlin.",
+    deleteAccount: "Delete my account",
+    deleteAccountHelp:
+      "Removes your account, tasks and pictures from Tally's servers 7 days from now. Undo any time before. This device keeps its own copy.",
+    deleting: (days: number) => `Deleting in ${days} ${days === 1 ? "day" : "days"}`,
+    undoDelete: "Undo",
+    privacy: "How Tally treats your data",
+  },
+  signIn: {
+    title: "Keep score of your day",
+    body: "Make a Tally account and your list follows you to every device. Claude can join in once you connect it. It still works offline.",
+    google: "Continue with Google",
+    github: "Continue with GitHub",
+    skip: "Not now, keep it on this device",
+    privacy: "How Tally treats your data",
+    failed: "Couldn't start the sign-in. Check your connection and try again.",
+  },
+  privacy: {
+    title: "Privacy",
+    back: "Back to Tally",
+    sections: [
+      {
+        heading: "What Tally keeps",
+        text: "Your tasks, ticks, notes, pictures and settings, including your time zone. If you sign in, also the email address Google or GitHub shares to make your account. Tally shows no ads and runs no analytics.",
+      },
+      {
+        heading: "Where it lives",
+        text: "On your device first. Once you sign in, a copy lives in Supabase (a database, and private storage for pictures) so your devices match.",
+      },
+      {
+        heading: "Who sees it",
+        text: "Only you. Each account's rows are locked to that account in the database, and your pictures sit in a folder only you can open. Claude sees your tasks only after you connect it in Settings, and you can disconnect it there. The person who runs Tally can reach the database to keep it running.",
+      },
+      {
+        heading: "Your copy",
+        text: "Export my data in Settings saves everything, pictures included, as a file you keep.",
+      },
+      {
+        heading: "Deleting it",
+        text: "Delete my account in Settings. Seven days later your account, tasks and pictures are removed from Tally's servers. Undo any time before then. Data on your own device stays until you clear it.",
+      },
+    ],
   },
   moved: {
     title: "Tally moved",
@@ -614,6 +658,50 @@ const ptBR: Strings = {
     notConfigured: "O login não está configurado nesta versão.",
     export: "Exportar meus dados",
     exportHelp: "Salva tudo deste aparelho em um arquivo JSON.",
+    timeZone: "Seu fuso horário",
+    timeZoneHelp: "O Claude conta o seu dia neste fuso. O Tally preencheu com o do aparelho.",
+    timeZoneBad: "Esse não é um nome de fuso horário. Tente algo como America/Sao_Paulo.",
+    deleteAccount: "Excluir minha conta",
+    deleteAccountHelp:
+      "Remove sua conta, tarefas e fotos dos servidores do Tally daqui a 7 dias. Dá para desfazer antes. Este aparelho mantém a própria cópia.",
+    deleting: (days: number) => `Excluindo em ${days} ${days === 1 ? "dia" : "dias"}`,
+    undoDelete: "Desfazer",
+    privacy: "Como o Tally trata seus dados",
+  },
+  signIn: {
+    title: "Faça a contagem do seu dia",
+    body: "Crie uma conta no Tally e sua lista acompanha você em todos os aparelhos. O Claude pode entrar quando você conectar. Continua funcionando offline.",
+    google: "Continuar com Google",
+    github: "Continuar com GitHub",
+    skip: "Agora não, manter neste aparelho",
+    privacy: "Como o Tally trata seus dados",
+    failed: "Não deu para iniciar o login. Veja sua conexão e tente de novo.",
+  },
+  privacy: {
+    title: "Privacidade",
+    back: "Voltar ao Tally",
+    sections: [
+      {
+        heading: "O que o Tally guarda",
+        text: "Suas tarefas, marcações, notas, fotos e configurações, incluindo o fuso horário. Se você entrar, também o e-mail que o Google ou o GitHub compartilha para criar sua conta. O Tally não mostra anúncios nem usa análise de uso.",
+      },
+      {
+        heading: "Onde fica",
+        text: "Primeiro no seu aparelho. Depois que você entra, uma cópia fica no Supabase (um banco de dados e um armazenamento privado para fotos) para os seus aparelhos ficarem iguais.",
+      },
+      {
+        heading: "Quem vê",
+        text: "Só você. As linhas de cada conta ficam trancadas àquela conta no banco, e suas fotos ficam numa pasta que só você abre. O Claude só vê suas tarefas depois que você o conecta nas Configurações, e dá para desconectar lá. Quem mantém o Tally consegue acessar o banco para mantê-lo no ar.",
+      },
+      {
+        heading: "Sua cópia",
+        text: "Exportar meus dados, nas Configurações, salva tudo, fotos incluídas, num arquivo seu.",
+      },
+      {
+        heading: "Excluir",
+        text: "Use Excluir minha conta nas Configurações. Sete dias depois, sua conta, tarefas e fotos saem dos servidores do Tally. Dá para desfazer antes disso. Os dados do seu aparelho ficam até você limpá-los.",
+      },
+    ],
   },
   moved: {
     title: "O Tally mudou",

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { ConsentPage } from "./components/ConsentPage";
 import { MovedPage } from "./components/MovedPage";
+import { PrivacyPage } from "./components/PrivacyPage";
 import { isOldAddress } from "./lib/site";
 import "./index.css";
 
@@ -17,6 +18,8 @@ if (root) {
         <MovedPage />
       ) : window.location.pathname === "/oauth/consent" ? (
         <ConsentPage />
+      ) : window.location.pathname === "/privacy" ? (
+        <PrivacyPage />
       ) : (
         <App />
       )}

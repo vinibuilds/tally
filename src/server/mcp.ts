@@ -2,6 +2,7 @@ import { OAuthError, OAuthErrorCode } from "@modelcontextprotocol/server";
 import { createMcpHandler, protectedResourceHandler, withMcpAuth } from "mcp-handler";
 import { type AuthConfig, AuthError, verifyBearer } from "./auth";
 import type { Store } from "./handler";
+import { MAX_REQUEST_BYTES, TOO_BIG } from "./limits";
 import { type PictureReader, registerFocusTools } from "./mcp-tools";
 
 export const MCP_PATH = "/api/mcp";
@@ -18,7 +19,8 @@ export interface McpDeps {
 
 /**
  * The MCP endpoint. Supabase Auth is the OAuth 2.1 authorization server: it issues the token, and this
- * side only checks it with the same rules as the sync API (signature, issuer, allowed address).
+ * side only checks it with the same rules as the sync API (signature, issuer). Any signed-in account may
+ * connect; row-level security limits each one to its own rows.
  */
 export function mcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {
   const tools = createMcpHandler(
@@ -30,7 +32,7 @@ export function mcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {
       }),
     { serverInfo: { name: "tally", version: "1.0.0" } },
   );
-  return withMcpAuth(
+  const authed = withMcpAuth(
     tools,
     async (_req, bearer) => {
       if (!bearer) return undefined;
@@ -44,8 +46,6 @@ export function mcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {
           extra: { claims },
         };
       } catch (e) {
-        if (e instanceof AuthError && e.status === 403)
-          throw new OAuthError(OAuthErrorCode.InsufficientScope, e.message);
         throw new OAuthError(
           OAuthErrorCode.InvalidToken,
           e instanceof AuthError ? e.message : "invalid token",
@@ -54,6 +54,10 @@ export function mcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {
     },
     { required: true, resourceMetadataPath: METADATA_PATH, resourceUrl: deps.siteUrl },
   );
+  return async (req) =>
+    Number(req.headers.get("content-length")) > MAX_REQUEST_BYTES
+      ? Response.json({ error: TOO_BIG }, { status: 413 })
+      : authed(req);
 }
 
 /** Tells a client which authorization server to send the person to. */

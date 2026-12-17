@@ -13,7 +13,6 @@ import {
 import { ensureSeed, SEED_COMPLETIONS, SEED_TASKS } from "../src/lib/seed";
 import { exportData, type SyncTransport, syncOnce } from "../src/lib/sync";
 import { DEFAULT_SETTINGS } from "../src/lib/types";
-import { verifyBearer } from "../src/server/auth";
 import { applySync, handleSyncRequest } from "../src/server/handler";
 import { createStandIn, type StandIn } from "./support/standin";
 
@@ -283,21 +282,6 @@ describe("who can read and write", () => {
     expect((await call(await server.tokenFor(u.id, "auth@example.com", -60))).status).toBe(401);
   });
 
-  it("refuses an account outside the allow list", async () => {
-    const u = await server.signUp("stranger@example.com");
-    const res = await call(u.token, undefined, {
-      ...server.auth,
-      allowedEmails: ["me@example.com"],
-    });
-    expect(res.status).toBe(403);
-    await expect(
-      verifyBearer(`Bearer ${u.token}`, {
-        ...server.auth,
-        allowedEmails: ["stranger@example.com"],
-      }),
-    ).resolves.toMatchObject({ sub: u.id });
-  });
-
   it("never shows one user's rows to another", async () => {
     const a = await server.signUp("a@example.com");
     const b = await server.signUp("b@example.com");
@@ -339,13 +323,6 @@ describe("who can read and write", () => {
         );
       }),
     ).rejects.toThrow(/row-level security/);
-  });
-
-  it("refuses every account while no address is allowed", async () => {
-    const u = await server.signUp("nobody@example.com");
-    expect((await call(u.token, undefined, { ...server.auth, allowedEmails: [] })).status).toBe(
-      403,
-    );
   });
 
   it("keeps the same value when two writes tie on time, in either arrival order", async () => {

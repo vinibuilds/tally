@@ -10,6 +10,14 @@ import {
   sameRecord,
 } from "../lib/sync-core";
 import { type AuthConfig, AuthError, verifyBearer } from "./auth";
+import {
+  assertRoomIfGrew,
+  LimitError,
+  MAX_REQUEST_BYTES,
+  noteNewRow,
+  TOO_BIG,
+  takeSyncSlot,
+} from "./limits";
 
 export interface Sql {
   query(text: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
@@ -21,7 +29,6 @@ export interface Store {
 }
 
 export const PAGE = 500;
-const MAX_BODY = 2_000_000;
 const KIND_SET = new Set<string>(KINDS);
 
 /**
@@ -38,8 +45,9 @@ export async function actAs(sql: Sql, claims: JWTPayload) {
 function parse(body: unknown): SyncRequest {
   const b = body as Partial<SyncRequest> | null;
   if (!b || typeof b !== "object" || !Array.isArray(b.changes) || !Number.isFinite(b.since))
-    throw new Error("bad request");
-  if (b.changes.length > MAX_CHANGES) throw new Error("too many changes");
+    throw new Error("Tally could not read that request.");
+  if (b.changes.length > MAX_CHANGES)
+    throw new Error("That request carries too many changes at once.");
   for (const c of b.changes as Change[]) {
     if (
       !KIND_SET.has(c?.kind) ||
@@ -51,7 +59,7 @@ function parse(body: unknown): SyncRequest {
       typeof c.fields !== "object" ||
       Array.isArray(c.fields)
     )
-      throw new Error("bad change");
+      throw new Error("Tally could not read one of the changes.");
   }
   return { since: Number(b.since), changes: b.changes as Change[] };
 }
@@ -69,6 +77,7 @@ export async function writeChange(sql: Sql, change: Change) {
   const merged = mergeChange(current, change);
   // A record the write did not change keeps its seq, so devices are not sent it again.
   if (current && sameRecord(merged, current)) return;
+  if (!current) noteNewRow(sql);
   await sql.query(
     `insert into focus.records (kind, id, data, clock) values ($1, $2, $3, $4)
      on conflict (user_id, kind, id)
@@ -85,6 +94,7 @@ export async function applySync(
   return store.transaction(async (sql) => {
     await actAs(sql, claims);
     for (const change of request.changes) await writeChange(sql, change);
+    await assertRoomIfGrew(sql);
     const { rows } = await sql.query(
       "select kind, id, data, clock, seq from focus.records where seq > $1 order by seq limit $2",
       [request.since, PAGE + 1],
@@ -122,8 +132,11 @@ export async function handleSyncRequest(
     if (e instanceof AuthError) return json(e.status, { error: e.message });
     throw e;
   }
+  // The header is checked first so an oversized body is never read; the text is checked for a client that omits it.
+  if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES)
+    return json(413, { error: TOO_BIG });
   const text = await request.text();
-  if (text.length > MAX_BODY) return json(413, { error: "request too large" });
+  if (Buffer.byteLength(text) > MAX_REQUEST_BYTES) return json(413, { error: TOO_BIG });
   let parsed: SyncRequest;
   try {
     parsed = parse(JSON.parse(text));
@@ -131,8 +144,13 @@ export async function handleSyncRequest(
     return json(400, { error: (e as Error).message });
   }
   try {
+    await deps.store.transaction(async (sql) => {
+      await actAs(sql, claims);
+      await takeSyncSlot(sql);
+    });
     return json(200, await applySync(deps.store, claims, parsed));
   } catch (e) {
+    if (e instanceof LimitError) return json(e.status, { error: e.message });
     // The message only: the body holds the person's tasks.
     console.error("sync failed:", e instanceof Error ? e.message : e);
     return json(500, { error: "sync failed" });

@@ -24,6 +24,8 @@ test("a new tab opens Today with the extension loaded", async () => {
     args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
   });
   try {
+    // This build has sync, so a fresh profile is first asked to sign in; this journey is about the tab.
+    await context.addInitScript(() => localStorage.setItem("tally.skipSignIn", "1"));
     const page = context.pages()[0] ?? (await context.newPage());
     await page.goto("chrome://newtab/");
     await expect(page).toHaveURL(`http://localhost:${PORT}/`);

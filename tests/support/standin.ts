@@ -53,8 +53,6 @@ export async function createStandIn(): Promise<StandIn> {
   await pg.exec(SUPABASE_SHIM);
   for (const file of readdirSync("supabase/migrations").sort())
     await pg.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
-  // Every account signed up through the stand-in is on the allow list, like the owner's address in production.
-  const allowedEmails: string[] = [];
   const store: Store = { transaction: (fn) => pg.transaction((tx) => fn(tx)) };
   const tokenFor = (id: string, email: string, ttlSeconds = 3600) =>
     new SignJWT({ role: "authenticated", email })
@@ -67,12 +65,11 @@ export async function createStandIn(): Promise<StandIn> {
   return {
     pg,
     store,
-    auth: { jwtSecret: JWT_SECRET, allowedEmails },
+    auth: { jwtSecret: JWT_SECRET },
     tokenFor,
     async signUp(email) {
       const id = crypto.randomUUID();
       await pg.query("insert into auth.users (id) values ($1)", [id]);
-      allowedEmails.push(email.toLowerCase());
       return { id, token: await tokenFor(id, email) };
     },
   };
