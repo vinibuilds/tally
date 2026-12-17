@@ -40,7 +40,7 @@ test.describe("with no session", () => {
   test("the first screen asks to sign in, and Not now keeps the app working", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Keep score of your day" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
     await page.getByRole("button", { name: "Not now, keep it on this device" }).click();
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();

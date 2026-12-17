@@ -278,7 +278,6 @@ const en = {
   signIn: {
     title: "Keep score of your day",
     body: "Make a Tally account and your list follows you to every device. Claude can join in once you connect it. It still works offline.",
-    google: "Continue with Google",
     github: "Continue with GitHub",
     skip: "Not now, keep it on this device",
     privacy: "How Tally treats your data",
@@ -671,7 +670,6 @@ const ptBR: Strings = {
   signIn: {
     title: "Faça a contagem do seu dia",
     body: "Crie uma conta no Tally e sua lista acompanha você em todos os aparelhos. O Claude pode entrar quando você conectar. Continua funcionando offline.",
-    google: "Continuar com Google",
     github: "Continuar com GitHub",
     skip: "Agora não, manter neste aparelho",
     privacy: "Como o Tally trata seus dados",

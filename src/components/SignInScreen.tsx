@@ -10,14 +10,14 @@ export function SignInScreen({
   signIn,
   onSkip,
 }: {
-  signIn: (provider: "google" | "github") => Promise<boolean>;
+  signIn: (provider: "github") => Promise<boolean>;
   onSkip: () => void;
 }) {
   const t = useStrings().signIn;
   const [failed, setFailed] = useState(false);
-  const go = async (provider: "google" | "github") => {
+  const go = async () => {
     setFailed(false);
-    if (!(await signIn(provider))) setFailed(true);
+    if (!(await signIn("github"))) setFailed(true);
   };
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-5 p-6">
@@ -25,8 +25,7 @@ export function SignInScreen({
       <h2 className="text-xl font-semibold">{t.title}</h2>
       <p className="text-muted">{t.body}</p>
       <div className="flex flex-col gap-2">
-        <Chip onClick={() => go("google")}>{t.google}</Chip>
-        <Chip onClick={() => go("github")}>{t.github}</Chip>
+        <Chip onClick={go}>{t.github}</Chip>
       </div>
       {failed && (
         <p role="alert" className="text-sm">

@@ -53,7 +53,7 @@ listed without one).
 
 ## Open sign-up
 
-Anyone can make an account (Google or GitHub), and the app works with no account too. When the build has sync and a
+Anyone can make an account (GitHub for now; Google sign-in is its own task), and the app works with no account too. When the build has sync and a
 device holds no session, the first screen asks to sign in; "Not now" keeps the device on its own (`tally.skipSignIn`
 in local storage), and a signed-in device reads its stored session without a network, so it opens offline.
 
@@ -86,9 +86,8 @@ The crew does this; the owner only signs in to Supabase, GitHub and Google and c
 2. Enable the Google and GitHub providers with OAuth apps whose callback is
    `https://<project>.supabase.co/auth/v1/callback` (made in the task browser after a sign-in handoff),
    set the Site URL and redirect list under URL Configuration (see "The address" below), and leave sign-ups on
-   (Authentication, Sign In / Providers, "Allow new users to sign up"). Publish the Google Cloud OAuth app (OAuth consent
-   screen, publishing status "In production") with basic scopes only (email, profile, openid): in Testing, Google
-   refuses everyone but listed test users.
+   (Authentication, Sign In / Providers, "Allow new users to sign up"). The sign-in screen offers GitHub only; the Google
+   provider stays as it is until Google sign-in is opened to strangers (its OAuth app must then be published, basic scopes only).
 3. Deploy with these in the environment, kept in Infinitary secrets and never printed:
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public, baked into the build; the deploy stops without them),
    and for the function `SUPABASE_URL`, `DATABASE_URL` (the pooled Postgres address, with no `sslmode` or `sslrootcert` parameter: they would replace the pinned CA),
