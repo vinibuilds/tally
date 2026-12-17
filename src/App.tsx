@@ -106,7 +106,7 @@ export function App() {
     <StringsContext.Provider value={t}>
       <ToastProvider>
         <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col lg:max-w-none">
-          <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 lg:fixed lg:top-0 lg:left-0 lg:z-40 lg:w-[236px] lg:px-5 lg:pt-6">
+          <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 lg:fixed lg:top-0 lg:left-0 lg:z-40 lg:w-[236px] lg:gap-2 lg:pr-3 lg:pl-5 lg:pt-6">
             <div>
               <h1 className="flex items-center gap-2 text-[21px] font-semibold tracking-tight text-strong">
                 <svg
