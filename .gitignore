@@ -8,3 +8,5 @@ test-results
 .vercel
 .env*
 focus-newtab-extension.zip
+
+supabase/.temp/
