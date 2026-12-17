@@ -35,28 +35,48 @@ const headers = (api: AdminApi) => ({
   "content-type": "application/json",
 });
 
-/** Removes every picture in the person's folder of the private bucket. Throws if Storage refuses. */
+/** Deepest folder removed. The insert policy checks only the first folder, so a person can nest objects in their own. */
+const MAX_DEPTH = 8;
+
+/**
+ * Removes every object under the person's folder of the private bucket, nested ones included.
+ * Throws if Storage refuses, or if a round leaves entries it cannot remove (so the account is kept
+ * and tried again, instead of the job looping on it).
+ */
 export async function removePictures(api: AdminApi, userId: string): Promise<number> {
   const doFetch = api.fetch ?? fetch;
   const base = `${api.supabaseUrl.replace(/\/$/, "")}/storage/v1/object`;
-  let removed = 0;
-  for (;;) {
-    const list = await doFetch(`${base}/list/pictures`, {
-      method: "POST",
-      headers: headers(api),
-      body: JSON.stringify({ prefix: `${userId}/`, limit: 100, offset: 0 }),
-    });
-    if (!list.ok) throw new Error(`listing pictures: ${list.status}`);
-    const items = (await list.json()) as { name: string }[];
-    if (items.length === 0) return removed;
-    const del = await doFetch(`${base}/pictures`, {
-      method: "DELETE",
-      headers: headers(api),
-      body: JSON.stringify({ prefixes: items.map((i) => `${userId}/${i.name}`) }),
-    });
-    if (!del.ok) throw new Error(`removing pictures: ${del.status}`);
-    removed += items.length;
-  }
+  const clear = async (prefix: string, depth: number): Promise<number> => {
+    if (depth > MAX_DEPTH) throw new Error("pictures nested too deep");
+    let removed = 0;
+    for (;;) {
+      const list = await doFetch(`${base}/list/pictures`, {
+        method: "POST",
+        headers: headers(api),
+        body: JSON.stringify({ prefix, limit: 100, offset: 0 }),
+      });
+      if (!list.ok) throw new Error(`listing pictures: ${list.status}`);
+      // Storage lists a folder as an entry with a null id; only files can be deleted.
+      const items = (await list.json()) as { name: string; id: string | null }[];
+      if (items.length === 0) return removed;
+      const files = items.filter((i) => i.id !== null);
+      let round = 0;
+      for (const folder of items.filter((i) => i.id === null))
+        round += await clear(`${prefix}${folder.name}/`, depth + 1);
+      if (files.length) {
+        const del = await doFetch(`${base}/pictures`, {
+          method: "DELETE",
+          headers: headers(api),
+          body: JSON.stringify({ prefixes: files.map((i) => `${prefix}${i.name}`) }),
+        });
+        if (!del.ok) throw new Error(`removing pictures: ${del.status}`);
+        round += files.length;
+      }
+      if (round === 0) throw new Error("pictures left that could not be removed");
+      removed += round;
+    }
+  };
+  return clear(`${userId}/`, 0);
 }
 
 /**

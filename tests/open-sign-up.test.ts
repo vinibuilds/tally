@@ -222,6 +222,7 @@ describe("a day in the person's own zone", () => {
 
 describe("deleting an account", () => {
   const DAY = 86_400_000;
+  const T0 = Date.UTC(2026, 11, 1);
   const request = async (token: string, at: number | null) =>
     sync(token, {
       since: 0,
@@ -229,73 +230,140 @@ describe("deleting an account", () => {
         { kind: "settings", id: "main", fields: { deletionRequestedAt: at }, t: Date.now() },
       ],
     });
+  const forget = (...ids: string[]) =>
+    server.pg.query("delete from auth.users where id = any($1)", [ids]);
 
   it("is due 7 days after the request, and Undo cancels it", async () => {
     const gone = await server.signUp("leaving@example.org");
     const stays = await server.signUp("changed-mind@example.org");
     const fresh = await server.signUp("just-asked@example.org");
-    const t0 = Date.UTC(2026, 11, 1);
-    await request(gone.token, t0);
-    await request(stays.token, t0);
+    await request(gone.token, T0);
+    await request(stays.token, T0);
     await request(stays.token, null);
-    await request(fresh.token, t0 + 3 * DAY);
-    const due = await dueAccounts(server.store, t0 + GRACE_DAYS * DAY);
+    await request(fresh.token, T0 + 3 * DAY);
+    const due = await dueAccounts(server.store, T0 + GRACE_DAYS * DAY);
     expect(due).toContain(gone.id);
     expect(due).not.toContain(stays.id);
     expect(due).not.toContain(fresh.id);
+    // Cascades from auth.users, so no later test finds these accounts still due.
+    await forget(gone.id, stays.id, fresh.id);
   });
 
-  it("removes the pictures, then the account, and refuses a caller without the secret", async () => {
-    const u = await server.signUp("goodbye@example.org");
-    const t0 = Date.UTC(2026, 11, 1);
-    await request(u.token, t0);
-    const calls: string[] = [];
-    const fetchStand: typeof fetch = async (input, init) => {
-      const url = String(input);
-      calls.push(`${init?.method} ${url.replace("https://x.supabase.co", "")}`);
-      if (url.endsWith("/object/list/pictures"))
-        return Response.json(
-          calls.filter((c) => c.includes("list")).length === 1 ? [{ name: "p1.webp" }] : [],
-        );
-      if (url.includes("/admin/users/")) {
-        await server.pg.query("delete from auth.users where id = $1", [url.split("/").pop()]);
+  /** Supabase Storage and its admin API, recording each call with its body. */
+  function stand(userId: string, listing: Record<string, { name: string; id: string | null }[]>) {
+    const calls: { method: string; path: string; body: Record<string, unknown> }[] = [];
+    const f: typeof fetch = async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      calls.push({ method: String(init?.method), path, body });
+      if (path === "/storage/v1/object/list/pictures") {
+        const key = String(body.prefix);
+        const items = listing[key] ?? [];
+        listing[key] = [];
+        return Response.json(items);
+      }
+      if (path.startsWith("/auth/v1/admin/users/")) {
+        await server.pg.query("delete from auth.users where id = $1", [userId]);
         return Response.json({});
       }
       return Response.json([]);
     };
-    const deps = {
+    return { f, calls };
+  }
+  const cron = (f: typeof fetch) =>
+    deleteAccountsHandler({
       store: server.store,
-      admin: { supabaseUrl: "https://x.supabase.co", serviceKey: "svc", fetch: fetchStand },
+      admin: { supabaseUrl: "https://x.supabase.co", serviceKey: "svc", fetch: f },
       secret: "cron-secret",
-      now: () => t0 + 8 * DAY,
-    };
-    const handler = deleteAccountsHandler(deps);
-    expect((await handler(new Request("http://x/api/delete-accounts"))).status).toBe(401);
-    const res = await handler(
+      now: () => T0 + 8 * DAY,
+    })(
       new Request("http://x/api/delete-accounts", {
         headers: { authorization: "Bearer cron-secret" },
       }),
     );
-    expect(await res.json()).toMatchObject({ failed: 0 });
-    expect(calls).toContain("DELETE /storage/v1/object/pictures");
-    expect(calls).toContain(`DELETE /auth/v1/admin/users/${u.id}`);
-    const mine = calls.filter((c) => c.includes(u.id));
-    expect(calls.indexOf(`DELETE /auth/v1/admin/users/${u.id}`)).toBeGreaterThan(
-      calls.indexOf("DELETE /storage/v1/object/pictures"),
-    );
-    expect(mine).toHaveLength(1);
-    expect(
-      (await server.pg.query("select 1 from focus.records where user_id = $1", [u.id])).rows,
-    ).toEqual([]);
+  const rows = async (id: string) =>
+    (await server.pg.query("select 1 from focus.records where user_id = $1", [id])).rows;
+
+  it("removes the person's pictures first, then the account, and refuses a caller without the secret", async () => {
+    const u = await server.signUp("goodbye@example.org");
+    await request(u.token, T0);
+    const { f, calls } = stand(u.id, { [`${u.id}/`]: [{ name: "p1.webp", id: "obj-1" }] });
+    const handler = deleteAccountsHandler({
+      store: server.store,
+      admin: { supabaseUrl: "https://x.supabase.co", serviceKey: "svc", fetch: f },
+      secret: "cron-secret",
+      now: () => T0 + 8 * DAY,
+    });
+    expect((await handler(new Request("http://x/api/delete-accounts"))).status).toBe(401);
+    expect(calls).toEqual([]);
+
+    const res = await cron(f);
+    expect(await res.json()).toEqual({ due: 1, deleted: 1, failed: 0 });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      "POST /storage/v1/object/list/pictures",
+      "DELETE /storage/v1/object/pictures",
+      "POST /storage/v1/object/list/pictures",
+      `DELETE /auth/v1/admin/users/${u.id}`,
+    ]);
+    expect(calls[0]?.body).toMatchObject({ prefix: `${u.id}/` });
+    expect(calls[1]?.body).toEqual({ prefixes: [`${u.id}/p1.webp`] });
+    expect(await rows(u.id)).toEqual([]);
   });
 
-  it("keeps the account when its pictures cannot be removed", async () => {
-    const failing: typeof fetch = async () => new Response("no", { status: 500 });
+  it("keeps the account, and says so, when Storage refuses", async () => {
+    const u = await server.signUp("kept@example.org");
+    await request(u.token, T0);
+    const calls: string[] = [];
+    const failing: typeof fetch = async (input, init) => {
+      calls.push(`${init?.method} ${new URL(String(input)).pathname}`);
+      return new Response("no", { status: 500 });
+    };
+    expect(await (await cron(failing)).json()).toEqual({ due: 1, deleted: 0, failed: 1 });
+    expect(calls.some((c) => c.includes("/admin/users/"))).toBe(false);
+    expect(await rows(u.id)).not.toEqual([]);
+    await forget(u.id);
+  });
+
+  it("removes objects nested in the person's folder and finishes", async () => {
+    const id = crypto.randomUUID();
+    const { f, calls } = stand(id, {
+      [`${id}/`]: [{ name: "a", id: null }],
+      [`${id}/a/`]: [{ name: "deep.webp", id: "obj-2" }],
+    });
+    const removed = await removePictures(
+      { supabaseUrl: "https://x.supabase.co", serviceKey: "k", fetch: f },
+      id,
+    );
+    expect(removed).toBe(1);
+    expect(calls.find((c) => c.method === "DELETE")?.body).toEqual({
+      prefixes: [`${id}/a/deep.webp`],
+    });
+  });
+
+  it("gives up on an entry it cannot remove instead of looping", async () => {
+    const id = crypto.randomUUID();
+    const stuck: typeof fetch = async (input) =>
+      new URL(String(input)).pathname.endsWith("/list/pictures")
+        ? Response.json([{ name: "ghost", id: null }])
+        : Response.json([]);
     await expect(
-      removePictures(
-        { supabaseUrl: "https://x.supabase.co", serviceKey: "k", fetch: failing },
-        "u",
-      ),
-    ).rejects.toThrow(/pictures/);
+      removePictures({ supabaseUrl: "https://x.supabase.co", serviceKey: "k", fetch: stuck }, id),
+    ).rejects.toThrow(/nested too deep|could not be removed/);
+  });
+});
+
+describe("/api/mcp size", () => {
+  it("answers 413 for a body over 1 MB", async () => {
+    const u = await server.signUp("big-mcp@example.org");
+    const res = await fetch(mcpUrl, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${u.token}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: "x".repeat(1_000_001),
+    });
+    expect(res.status).toBe(413);
   });
 });

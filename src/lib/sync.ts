@@ -8,6 +8,7 @@ import {
   flatten,
   type Kind,
   MAX_CHANGES,
+  MAX_REQUEST_BYTES,
   type SyncRequest,
   type SyncResponse,
   unflatten,
@@ -33,6 +34,19 @@ const cursorKey = (userId: string) => `syncCursor:${userId}`;
  */
 function firstUpload(kind: Kind, record: AnyRecord): Change[] {
   const fields = flatten(record);
+  if (kind === "settings") {
+    // A deletion request belongs to the account it was made on: another account must never inherit it.
+    // The zone read from this device is a starting value (time 0), so a zone the account already holds wins.
+    const { timeZone, deletionRequestedAt: _asked, ...rest } = fields;
+    const changes = firstUploadOf(kind, record, rest);
+    return timeZone === undefined
+      ? changes
+      : [{ kind, id: record.id, fields: { timeZone }, t: 0 }, ...changes];
+  }
+  return firstUploadOf(kind, record, fields);
+}
+
+function firstUploadOf(kind: Kind, record: AnyRecord, fields: Fields): Change[] {
   if (kind === "note" || kind === "claude") {
     // Written once with a single moment; the server merges by id.
     const r = record as DayNote | ClaudeLog;
@@ -88,6 +102,8 @@ export async function queueFirstUpload(db: FocusDb, userId: string): Promise<boo
         ...(await db.claudeLog.toArray()).flatMap((r) => firstUpload("claude", r)),
       ];
       await db.outbox.bulkAdd(rows);
+      // Not queued: the request was made on the previous account, so this device forgets it.
+      await db.settings.update("main", { deletionRequestedAt: null });
       await db.meta.put({ key: "syncUser", value: userId });
       await db.meta.delete(cursorKey(userId));
       return true;
@@ -142,6 +158,23 @@ export interface SyncResult {
   received: number;
 }
 
+/** As many queued changes as fit one request: at most MAX_CHANGES, and a body under the server's byte limit. Always at least one. */
+function batchWithin(queued: OutboxRow[]): OutboxRow[] {
+  const batch: OutboxRow[] = [];
+  // The envelope ({"since":…,"changes":[…]}) and commas are covered by the headroom.
+  let bytes = 1_000;
+  for (const row of queued) {
+    const size = new TextEncoder().encode(
+      JSON.stringify({ kind: row.kind, id: row.id, fields: row.fields, t: row.t }),
+    ).length;
+    if (batch.length > 0 && (batch.length >= MAX_CHANGES || bytes + size + 1 > MAX_REQUEST_BYTES))
+      break;
+    batch.push(row);
+    bytes += size + 1;
+  }
+  return batch;
+}
+
 /** One push-and-pull round, repeated while the server has more to give. */
 export async function syncOnce(
   db: FocusDb,
@@ -152,7 +185,7 @@ export async function syncOnce(
   const result = { sent: 0, received: 0 };
   for (;;) {
     const queued = await db.outbox.orderBy("seq").toArray();
-    const outbox = queued.slice(0, MAX_CHANGES);
+    const outbox = batchWithin(queued);
     const lastSeq = outbox.at(-1)?.seq ?? 0;
     const since = Number((await db.meta.get(cursorKey(userId)))?.value ?? 0);
     const changes: Change[] = outbox.map(({ kind, id, fields, t }) => ({ kind, id, fields, t }));
@@ -178,7 +211,7 @@ export async function syncOnce(
     );
     result.sent += changes.length;
     result.received += response.records.length;
-    if (!response.more && queued.length <= MAX_CHANGES) return result;
+    if (!response.more && outbox.length === queued.length) return result;
   }
 }
 

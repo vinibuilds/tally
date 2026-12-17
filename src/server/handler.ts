@@ -12,6 +12,7 @@ import {
 import { type AuthConfig, AuthError, verifyBearer } from "./auth";
 import {
   assertRoomIfGrew,
+  forgetNewRows,
   LimitError,
   MAX_REQUEST_BYTES,
   noteNewRow,
@@ -36,6 +37,7 @@ const KIND_SET = new Set<string>(KINDS);
  * not only the filters in this file, decides which rows are visible.
  */
 export async function actAs(sql: Sql, claims: JWTPayload) {
+  forgetNewRows(sql);
   await sql.query("set local role authenticated");
   await sql.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
   // One writer per user at a time keeps `seq` in commit order, so a pull never skips a row.

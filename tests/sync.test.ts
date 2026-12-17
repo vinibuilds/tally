@@ -259,7 +259,7 @@ function draft(title: string) {
   };
 }
 
-// Intent (FOCU-2 sync): Postgres with RLS and Supabase Auth; single-user sign-in.
+// Intent (FOCU-2 sync): Postgres with RLS and Supabase Auth; any signed-in account, each limited to its own rows.
 describe("who can read and write", () => {
   const call = (
     token: string | null,

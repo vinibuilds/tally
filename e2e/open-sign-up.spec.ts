@@ -10,6 +10,8 @@ async function signedIn(browser: Browser, user: { id: string; token: string }): 
   const page = await context.newPage();
   await page.addInitScript(
     ([jwt, id]) => {
+      // Planted once: a later test step may swap it for an expired one, which a reload must not undo.
+      if (localStorage.getItem("sb-localhost-auth-token")) return;
       localStorage.setItem(
         "sb-localhost-auth-token",
         JSON.stringify({
@@ -80,6 +82,8 @@ test("a signed-in device opens offline, fills in its time zone, and deletes with
   const deviceZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   await expect(page.getByLabel("Your time zone")).toHaveValue(deviceZone);
   await page.getByLabel("Your time zone").fill("Pacific/Auckland");
+  await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("Your time zone")).toHaveValue("Pacific/Auckland");
   await page.getByLabel("Your time zone").fill("Nowhere/Land");
   await expect(page.getByText("That isn't a time zone name")).toBeVisible();
@@ -88,5 +92,32 @@ test("a signed-in device opens offline, fills in its time zone, and deletes with
   await expect(page.getByText("Deleting in 7 days")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: "Delete my account" })).toBeVisible();
+  await page.context().close();
+});
+
+// Intent (review of FOCU-16 part open): a phone that is signed in opens offline even after its 1-hour
+// access token has expired, which supabase-js would keep retrying to refresh before giving up.
+test("a signed-in device opens offline at once with an expired token", async ({
+  browser,
+}, testInfo) => {
+  const user = JSON.parse(process.env.E2E_USERS ?? "[]")[testInfo.repeatEachIndex];
+  const page = await signedIn(browser, user);
+  await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.evaluate(() => {
+    const key = "sb-localhost-auth-token";
+    const session = JSON.parse(localStorage.getItem(key) ?? "{}");
+    session.expires_at = Math.floor(Date.now() / 1000) - 3600;
+    localStorage.setItem(key, JSON.stringify(session));
+  });
+  await page.context().setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole("heading", { name: "Keep score of your day" })).toHaveCount(0);
   await page.context().close();
 });

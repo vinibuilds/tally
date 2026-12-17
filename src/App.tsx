@@ -10,9 +10,10 @@ import { ToastProvider } from "./components/Toasts";
 import { TodayTab } from "./components/TodayTab";
 import { dayKey, dayLabel, deviceTimeZone } from "./lib/day";
 import { db } from "./lib/db";
-import { saveSettings } from "./lib/repo";
+import { fillTimeZone } from "./lib/repo";
 import { ensureSeed } from "./lib/seed";
 import { dictionaries, localeOf } from "./lib/strings";
+import { hasStoredSession } from "./lib/supabase";
 import { DEFAULT_SETTINGS } from "./lib/types";
 import { useSync } from "./lib/useSync";
 import { useYesterdayTally } from "./lib/useYesterday";
@@ -61,7 +62,7 @@ export function App() {
 
   // Claude has no clock of the person's own, so their zone is stored once, from this device, and stays editable.
   useEffect(() => {
-    if (stored && !stored.timeZone) saveSettings(stored, { timeZone: deviceTimeZone() });
+    if (stored && !stored.timeZone) fillTimeZone(deviceTimeZone());
   }, [stored]);
 
   const [skipped, setSkipped] = useState(() => localStorage.getItem(SKIP_KEY) === "1");
@@ -114,9 +115,11 @@ export function App() {
   }
   if (!ready || !stored) return null;
 
-  // Waits for the stored session, which a signed-in device reads without a network, so it opens offline.
-  if (sync.available && !sync.loaded) return null;
-  if (sync.available && sync.email === null && !skipped)
+  // A device that stores a session opens at once, offline too: its token may have expired, and checking it
+  // with Supabase would hold the screen. Only the return from a sign-in waits, until its code is exchanged.
+  if (sync.available && !sync.loaded && new URLSearchParams(location.search).has("code"))
+    return null;
+  if (sync.available && sync.email === null && !hasStoredSession() && !skipped)
     return (
       <StringsContext.Provider value={t}>
         <SignInScreen

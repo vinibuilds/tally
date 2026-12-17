@@ -1,8 +1,8 @@
 -- Focus sync: one row per task, completion or settings record, merged field by field.
 -- `data` holds the flattened record, `clock` the time each field was last written (ms since epoch).
 -- A schema of its own: Supabase's public Data API only exposes `public`, so a signed-up stranger
--- cannot reach these rows with the public anon key. Only the sync function (which checks the
--- owner's address) talks to this table.
+-- cannot reach these rows with the public anon key. Only the sync function (which verifies
+-- the caller's sign-in) talks to this table.
 create schema if not exists focus;
 grant usage on schema focus to authenticated;
 

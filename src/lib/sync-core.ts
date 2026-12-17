@@ -3,6 +3,9 @@ import type { ClaudeLog, Completion, DayNote, Picture, Settings, Task } from "./
 /** Most changes one request carries; larger outboxes go out over several rounds. */
 export const MAX_CHANGES = 500;
 
+/** Largest request body the server accepts; a device stops filling a batch before it passes this. */
+export const MAX_REQUEST_BYTES = 1_000_000;
+
 export type Kind = "task" | "completion" | "settings" | "picture" | "note" | "claude";
 export const KINDS: readonly Kind[] = [
   "task",

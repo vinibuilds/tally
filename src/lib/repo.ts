@@ -151,6 +151,20 @@ export async function saveSettings(
   });
 }
 
+/**
+ * Stores the zone read from this device, only where none is set. It is queued at time 0, like a starting
+ * value, so a zone the account already holds (or one set by hand elsewhere) always wins over it.
+ */
+export async function fillTimeZone(zone: string, db: FocusDb = defaultDb) {
+  await db.transaction("rw", db.settings, db.outbox, async () => {
+    const before = await db.settings.get("main");
+    if (!before || before.timeZone) return;
+    const after = { ...before, timeZone: zone };
+    await db.settings.put(after);
+    await queue(db, "settings", "main", before, after, 0);
+  });
+}
+
 /** Asks for the account to be deleted; a daily job on the server does it 7 days later. Undo sets it back to null. */
 export const requestAccountDeletion = (current: Settings, db: FocusDb = defaultDb) =>
   saveSettings(current, { deletionRequestedAt: Date.now() }, db);

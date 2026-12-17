@@ -55,7 +55,11 @@ listed without one).
 
 Anyone can make an account (GitHub for now; Google sign-in is its own task), and the app works with no account too. When the build has sync and a
 device holds no session, the first screen asks to sign in; "Not now" keeps the device on its own (`tally.skipSignIn`
-in local storage), and a signed-in device reads its stored session without a network, so it opens offline.
+in local storage). A device that stores a session (the `sb-*-auth-token` key) opens at once, offline too, even with an
+expired access token: the screen never waits for supabase-js to refresh it.
+
+Run migration `0004` on the live database **before** deploying this code: every sync takes a slot from `focus.sync_hits`,
+and fails without the table.
 
 **Limits per person**, answered with plain-word errors (`src/server/limits.ts`): 20,000 records (new ones past it
 are refused, existing ones still change), 1 MB per request (`/api/sync` and `/api/mcp`), 60 sync requests a minute
@@ -63,14 +67,16 @@ are refused, existing ones still change), 1 MB per request (`/api/sync` and `/ap
 
 **Time zone.** Each person's IANA zone is the `timeZone` field of their synced settings, read from the device
 (`Intl`) the first time and editable in Settings. The MCP server computes "today" and the 4:00 day start in it
-(`wallClockIn`, `src/lib/day.ts`); a missing or unknown zone reads as UTC. The server no longer sets `TZ`, and
+(`wallClockIn`, `src/lib/day.ts`). A device fills the zone only where none is set, queued at time 0 so a zone the account
+already holds wins; a missing or unknown zone reads as UTC. The server no longer sets `TZ`, and
 `FOCUS_TIMEZONE` is gone. The app itself keeps using the device's own clock.
 
 **Deleting an account.** Settings, next to Export my data, sets `deletionRequestedAt` in the synced settings and
 shows "Deleting in 7 days · Undo" (no confirm dialog; Undo sets it back to null). A Vercel cron (daily, 03:00 UTC,
 `/api/delete-accounts`, declared in `scripts/deploy.mjs`) finds accounts asked at least 7 days ago, removes their folder in
 the `pictures` bucket through the Storage API, then deletes the auth user through the admin API; their rows go with it
-(`on delete cascade`). An account whose pictures cannot be removed is kept and tried again the next day. The job needs
+(`on delete cascade`). A request never travels to another account: a first upload leaves `deletionRequestedAt` out and
+clears it on the device. An account whose pictures cannot be removed is kept and tried again the next day. The job needs
 `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` (Vercel sends the secret as a bearer token) in the function environment;
 the service-role key bypasses every policy, so it goes nowhere else. The device's own copy stays until the person clears it.
 
