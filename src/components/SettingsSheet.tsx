@@ -139,7 +139,7 @@ export function SettingsSheet({
                   )}
                 </fieldset>
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="set-timezone" className={label}>
+                  <label htmlFor="set-timezone" className="text-sm text-muted">
                     {t.settings.timeZone}
                   </label>
                   <input
