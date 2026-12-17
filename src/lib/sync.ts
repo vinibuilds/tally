@@ -103,7 +103,8 @@ export async function queueFirstUpload(db: FocusDb, userId: string): Promise<boo
       ];
       await db.outbox.bulkAdd(rows);
       // Not queued: the request was made on the previous account, so this device forgets it.
-      await db.settings.update("main", { deletionRequestedAt: null });
+      const asked = (await db.settings.get("main"))?.deletionRequestedAt;
+      if (asked != null) await db.settings.update("main", { deletionRequestedAt: null });
       await db.meta.put({ key: "syncUser", value: userId });
       await db.meta.delete(cursorKey(userId));
       return true;
