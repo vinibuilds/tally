@@ -82,6 +82,23 @@ test("a signed-in device opens offline, fills in its time zone, and deletes with
   const deviceZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   await expect(page.getByLabel("Your time zone")).toHaveValue(deviceZone);
   await page.getByLabel("Your time zone").fill("Pacific/Auckland");
+  // The save is an IndexedDB write that settles after the input changes; a reload before it lands loses it.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string | undefined>((done, fail) => {
+            const open = indexedDB.open("focus");
+            open.onerror = () => fail(open.error);
+            open.onsuccess = () => {
+              const get = open.result.transaction("settings").objectStore("settings").get("main");
+              get.onsuccess = () => done(get.result?.timeZone);
+              get.onerror = () => fail(get.error);
+            };
+          }),
+      ),
+    )
+    .toBe("Pacific/Auckland");
   await page.reload();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("Your time zone")).toHaveValue("Pacific/Auckland");
