@@ -28,29 +28,33 @@ export function MovedPage() {
   if (hasData === undefined || leave) return null;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">{t.title}</h1>
-      <p>{t.body}</p>
-      {sync.email === null && sync.available && (
-        <section className="flex flex-col gap-2" aria-labelledby="moved-signin-h">
-          <h2 id="moved-signin-h" className="text-sm font-medium">
-            {t.signInFirst}
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            <Chip onClick={() => sync.signIn("google")}>{t.google}</Chip>
-            <Chip onClick={() => sync.signIn("github")}>{t.github}</Chip>
-          </div>
-        </section>
-      )}
-      {sync.email !== null && (
-        <p role="status" data-sync>
-          {sync.status === "failed" ? t.failed : t.uploading}
-          {sync.status === "failed" && <Chip onClick={sync.retry}>{t.retry}</Chip>}
-        </p>
-      )}
-      <a className="underline" href={SITE_URL}>
-        {sync.email === null && sync.available ? t.skip : t.go}
-      </a>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-4">
+      <div className="card flex flex-col gap-4 p-6">
+        <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.03em] text-strong">
+          {t.title}
+        </h1>
+        <p>{t.body}</p>
+        {sync.email === null && sync.available && (
+          <section className="flex flex-col gap-2" aria-labelledby="moved-signin-h">
+            <h2 id="moved-signin-h" className="text-sm font-medium text-strong">
+              {t.signInFirst}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <Chip onClick={() => sync.signIn("google")}>{t.google}</Chip>
+              <Chip onClick={() => sync.signIn("github")}>{t.github}</Chip>
+            </div>
+          </section>
+        )}
+        {sync.email !== null && (
+          <p role="status" data-sync>
+            {sync.status === "failed" ? t.failed : t.uploading}
+            {sync.status === "failed" && <Chip onClick={sync.retry}>{t.retry}</Chip>}
+          </p>
+        )}
+        <a className="underline" href={SITE_URL}>
+          {sync.email === null && sync.available ? t.skip : t.go}
+        </a>
+      </div>
     </main>
   );
 }

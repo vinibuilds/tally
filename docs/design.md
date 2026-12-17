@@ -30,42 +30,56 @@ back, add canonical links next to each decision and revise any the references co
 9. **Missed is plain, not punishing.** Yesterday shows "Missed" on habits left undone and lets him
    backfill with the same tap. No red, no "lost".
 
-## Tally's look (FOCU-16 plan, "look: tally", "palette: gruvbox")
+## Tally's look (FOCU-38 plan, "Volt", "marks: keep")
 
-Replaces decisions 5 and 7. The feeling comes from the name: a tally is a count you keep.
+Replaces the FOCU-16 look (Gruvbox, flat, hard shadow, 6 px corners). The feeling still comes from
+the name: a tally is a count you keep, now drawn as light on graphite.
 
-- **Tally marks.** The day count is drawn as marks in groups of five (four strokes and a slash);
-  "x of y done" is the text for screen readers and for eyes. The fifth tick draws the slash once and
-  calls `navigator.vibrate(10)` where it exists; the animation is off with reduced motion. Ticking
-  strikes the title. Habit rows show their run as bundles. The first open of a day says "Yesterday's
-  tally: N" once (kept in `meta.tallyShown`; shown only when N is above zero, so a quiet day is never
-  reported as a zero).
-- **Gruvbox, each colour one meaning.** Night is Gruvbox dark, day Gruvbox light. Yellow means "do
-  this" (the Do this first label, the current tab); green means done and the year grid; orange is
-  reserved for Claude's marks and not used yet. Everything else is ink on paper tones. Buttons and
-  selected chips use the strong ink, not a colour. Light-mode muted text is `#6f6358`, darker than
-  Gruvbox's `#7c6f64`, which reaches only 4.4:1 on the page; `tests/theme.test.ts` holds AA for
-  every pair in both themes.
-- **Type.** Fraunces for the wordmark, date, titles and year total; JetBrains Mono for numbers, times
-  and labels; the system font for body. Both are SIL OFL, latin subset, variable WOFF2 in
-  `src/fonts` (licence beside them), precached by the service worker.
-- **Not an AI-app look.** Flat colours, no gradients or blur, 1.5 px borders, a hard 3 px shadow on
-  Do this first, 6 px corners, no sparkle icons, Claude named in words.
-- **Check.** A 26 px rounded square with a 2 px border in a 44 px target; ticked it fills green and
-  draws its check once.
-- **Tab bar.** Icon over label: a calendar showing today's date, a tag for Areas, a 3×3 grid for
-  Progress; the current tab's icon sits on the yellow block. Add lives in the bar (n still adds).
+- **Tally marks.** The day count is drawn in groups of five (four strokes and a slash): lit strokes
+  for what is done, dim strokes for what is left ("x of y done" stays as text). The fifth tick draws
+  the slash once and calls `navigator.vibrate(10)` where it exists; the animation is off with reduced
+  motion. Ticking strikes the title. Habit rows and a tapped year-grid day draw their count as lit
+  strokes only. The first open of a day says "Yesterday's tally: N" once (kept in `meta.tallyShown`;
+  shown only when N is above zero).
+- **Volt, each colour one meaning.** Night is graphite (`#0a0b0e` page, `#16171a` cards), day is cool
+  paper (`#f2f4f7`). Lime (`#c6ff3a` night, `#c2f72c` day, always with dark text) means "do this";
+  teal (`#37e2d0` night, `#087f76` day) means done and the year grid; orange means Claude. Everything
+  else is ink on surface tones; buttons and selected chips use the strong ink. Tokens in
+  `src/index.css` that `tests/theme.test.ts` reads are opaque hex; the hairline is white at 10%
+  (night) or ink at 12% (day). The lime edge of the Do this first card in day mode is decoration
+  (1.09:1); its dark-on-lime label carries the meaning.
+- **Type.** Geist for everything, Geist Mono for numbers, times and labels; both SIL OFL, latin
+  subset, variable WOFF2 in `src/fonts` (licence beside them), precached by the service worker.
+- **Shapes.** Cards 20 px, the Do this first card 24, rows 18, inputs 12, sheets 30 on top; chips,
+  segmented controls, the tab bar, round buttons and toasts are pills. 1 px hairlines, no hard
+  shadow.
+- **Blur and gradients (replaces "no gradients or blur").** Real `backdrop-filter` only on the phone
+  tab bar (22 px), sheets and the Settings dialog (28 px) and the dim layer behind them (3 px; the
+  desktop task panel keeps a clear dim layer). Each has a solid fallback where `backdrop-filter` is
+  missing or `prefers-reduced-transparency` is on. Gradients: the page's top glow and the Do this
+  first card's tint. Glows (checks, the sync dot, lit strokes, the card's halo) exist only in the dark
+  theme (`--k` is 0% by day). No motion under reduced motion.
+- **Check.** A 26 px rounded square in a 44 px target; ticked it fills teal (lit at night) and draws
+  its check once.
+- **Phone.** A floating glass tab bar (pill, 12 px from the edges): a calendar showing today's date,
+  a tag for Areas, Add as a white pill, a 3x3 grid for Progress; the current tab sits on a lime pill.
+  Sheets rise with a grab handle.
+- **Desktop (lg and up).** A 236 px flat rail with the tabs, Add with an `N` key hint, and a note
+  that `N` adds and Space ticks the first task. Today is two columns. The task page is a 440 px side
+  panel. Settings is a centred 700 px two-column dialog of grouped cards. The add and edit sheet and
+  Why first? are centred dialogs.
 - **Today** shows this week's seven squares beside the count (future days dashed, today outlined).
-  **Progress** opens with the year total in big type, then the year grid in the palette's greens;
+  **Progress** opens with the year total in big type, then the year grid in the palette's teals;
   a tapped day shows its tally marks. Untracked days stay hollow (decision 13).
 - **Voice.** Count, don't judge: "Skipped last time", never "lost" or "you broke". pt-BR keeps the
   same keys in natural phrasing ("Placar de hoje").
-- **Icons.** One design, the favicon `public/icon.svg`: a bundle of five in Gruvbox ink on the night
-  background, in a rounded square. `pnpm icons` draws every PNG from its paths: the 192 and 512 icons
-  and the extension icon keep its clear corners; the maskable icons and the 180 px apple-touch-icon
-  fill the square, since launchers mask them and iPhone paints clear pixels black. The marks reach
-  36% of the width from the centre, inside the 40% safe zone, so no mask cuts them.
-- Paper-and-ink, buddy and plain were not picked and are not built.
+- **Icons.** One design, the favicon `public/icon.svg`: a bundle of five in lit teal on graphite, in
+  a rounded square. `pnpm icons` draws every PNG from its paths: the 192 and 512 icons and the
+  extension icon keep its clear corners; the maskable icons and the 180 px apple-touch-icon fill the
+  square, since launchers mask them and iPhone paints clear pixels black. The marks reach 36% of the
+  width from the centre, inside the 40% safe zone. The manifest and `theme-color` are `#0a0b0e`.
+- Gruvbox, paper-and-ink, buddy and plain are not built. The Inspicado service was unavailable again
+  for this pass, so Areas and Progress take the same tokens and shapes as the drawn screens.
 
 ## Progress tab
 
@@ -87,7 +101,7 @@ Replaces decisions 5 and 7. The feeling comes from the name: a tally is a count 
     Monday first, one square per day shaded by how many tasks were ticked (one-offs included,
     unticks and deleted tasks left out). It never shows a miss; the month calendar below keeps
     the planned-versus-done view, so the two answer different questions. Shades are five steps of
-    Gruvbox green over grey (`--g0` to `--g4`), scaled to the busiest day but never coarser than one task per step;
+    teal over grey (`--g0` to `--g4`), scaled to the busiest day but never coarser than one task per step;
     untracked days are hollow, as in decision 13. The grid is one control: it scrolls sideways
     and opens on this week, a tap (or hover with a mouse) picks the nearest square, arrow keys
     move a week or a day, and a line under it reads the picked day ("Monday 14 Dec: 3 tasks

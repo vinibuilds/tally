@@ -41,7 +41,7 @@ function Square({
         strokeOpacity="0.3"
       />
     );
-  return <rect x={x} y={y} width={CELL} height={CELL} rx="2" fill={SHADE[level]} />;
+  return <rect x={x} y={y} width={CELL} height={CELL} rx="3" fill={SHADE[level]} />;
 }
 
 const KEY_STEP: Record<string, number> = {
@@ -152,7 +152,7 @@ export function YearGrid({ grid, locale, today }: { grid: Grid; locale: string; 
           aria-label={t.progress.gridLabel}
           aria-describedby="grid-readout"
           onKeyDown={onKey}
-          className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden rounded-sm pb-1"
+          className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden rounded-lg pb-1"
         >
           <svg
             width={width}

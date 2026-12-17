@@ -76,93 +76,97 @@ export function ConsentPage() {
   const signIn = (provider: "google" | "github") =>
     supabase?.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.href } });
 
-  const button = "min-h-12 rounded-md px-6 font-semibold";
+  const button = "min-h-12 rounded-2xl px-6 font-semibold disabled:opacity-50";
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 p-6">
-      <h1 className="font-display text-2xl font-bold">{t.consent.title(t.appName)}</h1>
-      {view.kind === "loading" && <p role="status">{t.consent.loading}</p>}
-      {view.kind === "missing" && <p>{t.consent.missing}</p>}
-      {view.kind === "failed" && (
-        <>
-          <p role="alert">{t.consent.failed}</p>
-          <div>
-            <button
-              type="button"
-              className={`${button} border-[1.5px] border-line bg-surface`}
-              onClick={() => setAttempt((n) => n + 1)}
-            >
-              {t.error.retry}
-            </button>
-          </div>
-        </>
-      )}
-      {view.kind === "done" && <p role="status">{t.consent.done}</p>}
-      {view.kind === "signIn" && (
-        <>
-          <p>{t.consent.signIn}</p>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className={`${button} border-[1.5px] border-line bg-surface`}
-              onClick={() => signIn("google")}
-            >
-              {t.settings.signInGoogle}
-            </button>
-            <button
-              type="button"
-              className={`${button} border-[1.5px] border-line bg-surface`}
-              onClick={() => signIn("github")}
-            >
-              {t.settings.signInGithub}
-            </button>
-          </div>
-        </>
-      )}
-      {view.kind === "ask" && (
-        <>
-          <p>{t.consent.intro(view.client, t.appName)}</p>
-          {view.email && (
-            <p className="font-mono text-xs text-muted">{t.consent.signedInAs(view.email)}</p>
-          )}
-          <p className="text-sm font-medium">{t.consent.can}</p>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-            {t.consent.abilities.map((a) => (
-              <li key={a} className="flex gap-2">
-                <span aria-hidden="true" className="text-done">
-                  ✓
-                </span>
-                {a}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm text-muted">{t.consent.never}</p>
-          <p className="text-sm font-medium">{t.consent.sendsTo(view.host)}</p>
-          {sending && <p role="status">{t.consent.sending}</p>}
-          {view.scope && (
-            <p className="text-sm text-muted">
-              {t.consent.scopes}: <span className="font-mono">{view.scope}</span>
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className={`${button} bg-strong text-bg`}
-              disabled={sending}
-              onClick={() => decide(true)}
-            >
-              {t.consent.allow}
-            </button>
-            <button
-              type="button"
-              className={`${button} border-[1.5px] border-line bg-surface`}
-              disabled={sending}
-              onClick={() => decide(false)}
-            >
-              {t.consent.deny}
-            </button>
-          </div>
-        </>
-      )}
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center p-4">
+      <div className="card flex flex-col gap-5 p-6">
+        <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.03em] text-strong">
+          {t.consent.title(t.appName)}
+        </h1>
+        {view.kind === "loading" && <p role="status">{t.consent.loading}</p>}
+        {view.kind === "missing" && <p>{t.consent.missing}</p>}
+        {view.kind === "failed" && (
+          <>
+            <p role="alert">{t.consent.failed}</p>
+            <div>
+              <button
+                type="button"
+                className={`${button} border border-line bg-g0 text-strong`}
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                {t.error.retry}
+              </button>
+            </div>
+          </>
+        )}
+        {view.kind === "done" && <p role="status">{t.consent.done}</p>}
+        {view.kind === "signIn" && (
+          <>
+            <p>{t.consent.signIn}</p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className={`${button} border border-line bg-g0 text-strong`}
+                onClick={() => signIn("google")}
+              >
+                {t.settings.signInGoogle}
+              </button>
+              <button
+                type="button"
+                className={`${button} border border-line bg-g0 text-strong`}
+                onClick={() => signIn("github")}
+              >
+                {t.settings.signInGithub}
+              </button>
+            </div>
+          </>
+        )}
+        {view.kind === "ask" && (
+          <>
+            <p>{t.consent.intro(view.client, t.appName)}</p>
+            {view.email && (
+              <p className="font-mono text-xs text-muted">{t.consent.signedInAs(view.email)}</p>
+            )}
+            <p className="text-sm font-medium">{t.consent.can}</p>
+            <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+              {t.consent.abilities.map((a) => (
+                <li key={a} className="flex gap-2">
+                  <span aria-hidden="true" className="text-done">
+                    ✓
+                  </span>
+                  {a}
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted">{t.consent.never}</p>
+            <p className="text-sm font-medium">{t.consent.sendsTo(view.host)}</p>
+            {sending && <p role="status">{t.consent.sending}</p>}
+            {view.scope && (
+              <p className="text-sm text-muted">
+                {t.consent.scopes}: <span className="font-mono">{view.scope}</span>
+              </p>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className={`${button} bg-strong text-bg`}
+                disabled={sending}
+                onClick={() => decide(true)}
+              >
+                {t.consent.allow}
+              </button>
+              <button
+                type="button"
+                className={`${button} border border-line bg-g0 text-strong`}
+                disabled={sending}
+                onClick={() => decide(false)}
+              >
+                {t.consent.deny}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </main>
   );
 }

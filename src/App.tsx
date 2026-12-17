@@ -88,7 +88,7 @@ export function App() {
           <p>{t.error.generic}</p>
           <button
             type="button"
-            className="min-h-12 rounded-md bg-strong px-6 font-semibold text-bg"
+            className="min-h-12 rounded-2xl bg-strong px-6 font-semibold text-bg"
             onClick={() => {
               setFailed(false);
               setAttempt((a) => a + 1);
@@ -106,10 +106,29 @@ export function App() {
     <StringsContext.Provider value={t}>
       <ToastProvider>
         <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col lg:max-w-none">
-          <header className="flex items-center justify-between px-5 pt-5 pb-3 lg:fixed lg:top-0 lg:left-0 lg:z-40 lg:w-60 lg:pt-6">
+          <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 lg:fixed lg:top-0 lg:left-0 lg:z-40 lg:w-[236px] lg:px-5 lg:pt-6">
             <div>
-              <h1 className="font-display text-3xl font-bold">{t.appName}</h1>
-              <p className="font-mono text-xs text-muted" role="status" data-sync={sync.status}>
+              <h1 className="flex items-center gap-2 text-[21px] font-semibold tracking-tight text-strong">
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  className="text-done"
+                >
+                  <path d="M5 4v16M10 4v16M15 4v16M20 4v16M2 17L23 7" />
+                </svg>
+                {t.appName}
+              </h1>
+              <p
+                className="status-dot mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-muted"
+                role="status"
+                data-sync={sync.status}
+              >
                 {sync.status === "synced" && t.status.synced}
                 {sync.status === "saved" && t.status.saved}
                 {sync.status === "pending" && t.status.pending}
@@ -131,13 +150,13 @@ export function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={t.settings.open}
-              className="grid min-h-11 min-w-11 place-items-center rounded-md border-[1.5px] border-line bg-surface"
+              className="card grid min-h-11 min-w-11 place-items-center rounded-full!"
             >
               <SlidersIcon />
             </button>
           </header>
 
-          <main className="flex-1 px-5 pb-28 lg:ml-60 lg:pt-8 lg:w-[calc(100%-15rem)] lg:max-w-5xl lg:px-8 lg:pb-12">
+          <main className="flex-1 px-4 pt-3 pb-32 lg:ml-[236px] lg:w-[calc(100%-236px)] lg:max-w-[1100px] lg:px-10 lg:pt-9 lg:pb-12">
             {tab === "today" && (
               <TodayTab
                 tasks={tasks}
@@ -168,9 +187,9 @@ export function App() {
 
           <nav
             aria-label={t.nav}
-            className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-60 lg:border-t-0 lg:border-r-[1.5px] lg:pt-28 lg:pb-6"
+            className="glass-bar fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-full lg:inset-x-auto lg:inset-y-0 lg:bottom-0 lg:left-0 lg:mx-0 lg:flex lg:w-[236px] lg:max-w-none lg:flex-col lg:rounded-none lg:pt-28 lg:pb-5"
           >
-            <div className="mx-auto flex max-w-xl items-stretch lg:max-w-none lg:flex-col lg:gap-1 lg:px-3">
+            <div className="flex h-[68px] items-stretch lg:h-auto lg:flex-col lg:gap-1 lg:px-3">
               {(["today", "areas"] as const).map((id) => (
                 <TabButton key={id} id={id} current={tab} onPick={setTab} label={t.tabs[id]}>
                   {id === "today" ? <CalendarIcon date={Number(today.slice(8))} /> : <TagIcon />}
@@ -180,17 +199,23 @@ export function App() {
                 type="button"
                 onClick={() => setSheet({ kind: "add" })}
                 aria-label={t.add.open}
-                className="flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-fg lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-2"
+                className="flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-strong lg:order-3 lg:mt-2 lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:rounded-2xl lg:px-2"
               >
-                <span className="grid size-9 place-items-center rounded-md border-[1.5px] border-strong bg-bg lg:ml-1 shadow-[2px_2px_0_var(--shadow)]">
+                <span className="grid h-[30px] w-[46px] place-items-center rounded-full bg-strong text-bg">
                   <PlusIcon />
                 </span>
-                <span className="font-mono text-[11px] font-medium">{t.add.short}</span>
+                <span className="text-[11px] font-medium lg:text-sm">{t.add.short}</span>
+                <kbd className="kbd ml-auto hidden lg:inline-block">{t.keys.add}</kbd>
               </button>
               <TabButton id="progress" current={tab} onPick={setTab} label={t.tabs.progress}>
                 <GridIcon />
               </TabButton>
             </div>
+            <p className="mt-auto hidden px-5 font-mono text-[11px] leading-[1.7] text-muted lg:block">
+              {t.keys.hintAdd}
+              <br />
+              {t.keys.hintFirst}
+            </p>
           </nav>
 
           <TaskSheet
@@ -215,7 +240,7 @@ export function App() {
   );
 }
 
-/** The current tab's icon sits on the yellow block: yellow means "do this", and this is where you are. */
+/** The current tab's icon sits on the lime pill: lime means "do this", and this is where you are. */
 function TabButton({
   id,
   current,
@@ -235,14 +260,14 @@ function TabButton({
       type="button"
       aria-current={on ? "page" : undefined}
       onClick={() => onPick(id)}
-      className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-2 ${on ? "text-fg" : "text-muted"}`}
+      className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:rounded-2xl lg:px-2 ${on ? "text-strong" : "text-muted"}`}
     >
       <span
-        className={`grid h-9 w-11 place-items-center rounded-md ${on ? "bg-accent text-on-accent" : ""}`}
+        className={`grid h-[30px] w-[46px] place-items-center rounded-full ${on ? "bg-accent text-on-accent" : ""}`}
       >
         {children}
       </span>
-      <span className="font-mono text-[11px] font-medium">{label}</span>
+      <span className="text-[11px] font-medium lg:text-sm">{label}</span>
     </button>
   );
 }

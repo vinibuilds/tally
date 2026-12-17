@@ -5,6 +5,12 @@ const en = {
   appName: "Tally",
   tabs: { today: "Today", areas: "Areas", progress: "Progress" },
   nav: "Main",
+  keys: {
+    add: "N",
+    first: "Space",
+    hintAdd: "N adds a task",
+    hintFirst: "Space ticks the first one",
+  },
   status: {
     saved: "Saved on this phone",
     synced: "Synced",
@@ -341,6 +347,12 @@ const ptBR: Strings = {
   appName: "Tally",
   tabs: { today: "Hoje", areas: "Áreas", progress: "Progresso" },
   nav: "Principal",
+  keys: {
+    add: "N",
+    first: "Espaço",
+    hintAdd: "N adiciona uma tarefa",
+    hintFirst: "Espaço marca a primeira",
+  },
   status: {
     saved: "Salvo neste celular",
     synced: "Sincronizado",

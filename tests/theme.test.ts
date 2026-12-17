@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Intent: the look spec asks for AA contrast in both themes (FOCU-16 plan, "Everywhere").
+// Intent: the look spec asks for AA contrast in both themes (FOCU-16 plan, "Everywhere"), and the
+// futuristic look (FOCU-38 plan, Volt palette) keeps it: every token is an opaque hex.
 const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
 
 function vars(block: string): Record<string, string> {

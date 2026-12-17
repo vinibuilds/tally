@@ -24,21 +24,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <Toast.Root
             key={it.id}
             onOpenChange={(open) => !open && setItems((xs) => xs.filter((x) => x.id !== it.id))}
-            className="toast flex items-center gap-3 rounded-md bg-fg py-1 pr-1 pl-4 text-bg "
+            className="toast flex items-center gap-3 rounded-full border border-line bg-fg py-1 pr-1 pl-5 text-bg shadow-[0_16px_40px_-14px_rgb(0_0_0/45%)]"
           >
             <Toast.Description className="flex-1 text-sm">{it.text}</Toast.Description>
             <Toast.Action altText={t.toast.undo} asChild>
               <button
                 type="button"
                 onClick={it.undo}
-                className="min-h-11 rounded-md px-4 text-sm font-semibold underline"
+                className="min-h-11 rounded-full px-4 text-sm font-semibold underline"
               >
                 {t.toast.undo}
               </button>
             </Toast.Action>
           </Toast.Root>
         ))}
-        <Toast.Viewport className="pointer-events-auto fixed inset-x-0 bottom-20 z-[60] lg:bottom-4 mx-auto flex w-full max-w-xl flex-col gap-2 p-4 outline-none" />
+        <Toast.Viewport className="pointer-events-auto fixed inset-x-0 bottom-24 z-[60] lg:bottom-4 mx-auto flex w-full max-w-xl flex-col gap-2 p-4 outline-none" />
       </Toast.Provider>
     </Ctx.Provider>
   );

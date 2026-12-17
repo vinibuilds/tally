@@ -52,11 +52,11 @@ export function TaskPage({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Overlay className="scrim scrim-flat fixed inset-0 z-40" />
         {task && (
           <Dialog.Content
             aria-describedby={undefined}
-            className="sheet panel fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-t-md bg-bg p-5 pb-8 lg:inset-y-0 lg:right-0 lg:left-auto lg:mx-0 lg:h-dvh lg:max-h-none lg:w-[30rem] lg:max-w-none lg:rounded-none lg:border-l-[1.5px] lg:border-line"
+            className="sheet panel glass-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-t-[30px] p-5 pb-8 before:mx-auto before:-mt-1 before:mb-1 before:h-1 before:w-10 before:shrink-0 before:rounded-full before:bg-line before:content-[''] lg:inset-y-0 lg:right-0 lg:left-auto lg:mx-0 lg:h-dvh lg:max-h-none lg:w-[440px] lg:max-w-none lg:rounded-none lg:border-0 lg:border-l lg:p-7 lg:shadow-[-30px_0_60px_-30px_rgb(0_0_0/50%)] lg:before:hidden"
           >
             <div className="flex items-start gap-1">
               <button
@@ -70,14 +70,14 @@ export function TaskPage({
               </button>
               <div className="min-w-0 flex-1 pt-1.5">
                 <Dialog.Title
-                  className={`font-display text-xl leading-snug font-semibold ${done ? "text-muted line-through decoration-[1.5px]" : ""}`}
+                  className={`text-xl leading-snug font-semibold tracking-tight text-strong ${done ? "text-muted line-through decoration-[1.5px]" : ""}`}
                 >
                   {task.title}
                 </Dialog.Title>
                 <p className="font-mono text-xs text-muted">{meta.filter(Boolean).join(" · ")}</p>
               </div>
               <Dialog.Close
-                className="min-h-11 min-w-11 rounded-md text-muted"
+                className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-surface text-muted"
                 aria-label={t.page.close}
               >
                 ✕
@@ -85,7 +85,7 @@ export function TaskPage({
             </div>
 
             <section aria-label={t.add.notes} className="flex flex-col gap-2">
-              <p className="font-mono text-xs font-semibold tracking-wide text-muted uppercase">
+              <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase">
                 {t.page.notesBy[source]}
               </p>
               {task.notes.trim() ? (
@@ -97,7 +97,7 @@ export function TaskPage({
 
             {pictures.length > 0 && (
               <section aria-label={t.page.pictures} className="flex flex-col gap-2">
-                <h3 className="font-mono text-xs font-semibold tracking-wide text-muted uppercase">
+                <h3 className="font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase">
                   {t.page.pictures} · {pictures.length}
                 </h3>
                 {big !== null && pictures.find((p) => p.id === big) && (
@@ -123,7 +123,7 @@ export function TaskPage({
             <button
               type="button"
               onClick={onEdit}
-              className="mt-2 min-h-12 rounded-md border-[1.5px] border-strong bg-strong px-5 font-semibold text-bg"
+              className="mt-2 min-h-12 rounded-2xl bg-strong px-5 font-semibold text-bg"
             >
               {t.page.edit}
             </button>
@@ -147,7 +147,7 @@ function Thumb({
   const url = usePictureUrl(picture.blob);
   if (!url)
     return (
-      <p className="grid aspect-square place-items-center rounded-md border-[1.5px] border-dashed border-line p-2 text-center text-xs text-muted">
+      <p className="grid aspect-square place-items-center rounded-[14px] border border-dashed border-line p-2 text-center text-xs text-muted">
         {t.page.otherDevice}
       </p>
     );
@@ -156,7 +156,7 @@ function Thumb({
       type="button"
       onClick={onOpen}
       aria-label={label}
-      className="block aspect-square w-full overflow-hidden rounded-md border-[1.5px] border-line"
+      className="block aspect-square w-full overflow-hidden rounded-[14px] border border-line"
     >
       <img src={url} alt="" className="size-full object-cover" />
     </button>
@@ -169,15 +169,11 @@ function Enlarged({ picture, onClose }: { picture: Picture; onClose: () => void 
   if (!url) return null;
   return (
     <figure className="relative m-0">
-      <img
-        src={url}
-        alt={t.page.enlarged}
-        className="w-full rounded-md border-[1.5px] border-line"
-      />
+      <img src={url} alt={t.page.enlarged} className="w-full rounded-[14px] border border-line" />
       <button
         type="button"
         onClick={onClose}
-        className="absolute top-2 right-2 min-h-11 rounded-md bg-fg px-3 text-sm font-semibold text-bg"
+        className="absolute top-2 right-2 min-h-11 rounded-full bg-fg px-3 text-sm font-semibold text-bg"
       >
         {t.page.closePicture}
       </button>

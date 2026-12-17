@@ -13,7 +13,10 @@ export function AreasTab({ tasks, settings }: { tasks: Task[]; settings: Setting
         const cats = CATEGORIES.filter((c) => settings.categoryAreas[c] === area);
         return (
           <section key={area} aria-labelledby={`area-${area}`}>
-            <h2 id={`area-${area}`} className="mb-2 text-lg font-semibold">
+            <h2
+              id={`area-${area}`}
+              className="mb-2 font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase"
+            >
               {t.areas[area]}
             </h2>
             {cats.length === 0 && <p className="text-sm text-muted">{t.areasTab.noTasks}</p>}
@@ -21,8 +24,8 @@ export function AreasTab({ tasks, settings }: { tasks: Task[]; settings: Setting
               {cats.map((c) => {
                 const mine = live.filter((x) => x.category === c);
                 return (
-                  <li key={c} className="rounded-md border-[1.5px] border-line bg-surface p-3">
-                    <div className="font-medium">{t.categories[c]}</div>
+                  <li key={c} className="row-card p-3">
+                    <div className="font-medium text-strong">{t.categories[c]}</div>
                     <div className="text-xs text-muted">
                       {mine.length > 0 ? mine.map((x) => x.title).join(" · ") : t.areasTab.noTasks}
                     </div>

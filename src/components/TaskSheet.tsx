@@ -35,7 +35,7 @@ const EFFORTS = [
   { key: "L", minutes: 60 },
 ] as const;
 
-const field = "w-full min-h-11 rounded-md border-[1.5px] border-line bg-surface px-3";
+const field = "w-full min-h-11 rounded-xl border border-line bg-g0 px-3 text-strong";
 const label = "mb-2 block text-sm font-medium text-muted";
 
 export function TaskSheet({
@@ -58,7 +58,7 @@ export function TaskSheet({
   return (
     <Dialog.Root open={state !== null} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Overlay className="scrim fixed inset-0 z-40" />
         {state && (
           <TaskForm
             key={state.kind === "edit" ? state.task.id : "add"}
@@ -224,16 +224,16 @@ function TaskForm({
           el.focus();
         }
       }}
-      className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-md bg-bg p-5 pb-8 "
+      className="sheet max-h-[92dvh] glass-sheet fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-xl overflow-y-auto rounded-t-[30px] p-5 pb-8 before:mx-auto before:-mt-1 before:mb-3 before:block before:h-1 before:w-10 before:rounded-full before:bg-line before:content-[''] lg:top-1/2 lg:bottom-auto lg:left-1/2 lg:mx-0 lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:border-b lg:p-7 lg:shadow-[0_40px_90px_-30px_rgb(0_0_0/60%)] lg:before:hidden"
     >
       <form onSubmit={submit} className="flex flex-col gap-5">
         <div className="flex items-center justify-between">
-          <Dialog.Title className="text-lg font-semibold">
+          <Dialog.Title className="text-[22px] font-semibold tracking-tight text-strong">
             {editing ? t.add.editTitle : t.add.title}
             <span className="ml-2 text-sm font-normal text-muted">{t.add.forDay(dayText)}</span>
           </Dialog.Title>
           <Dialog.Close
-            className="min-h-11 min-w-11 rounded-md text-muted"
+            className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-surface text-muted"
             aria-label={t.add.close}
           >
             ✕
@@ -444,7 +444,7 @@ function TaskForm({
               <button
                 type="button"
                 onClick={() => picker.current?.click()}
-                className="min-h-11 self-start rounded-md border-[1.5px] border-line bg-surface px-4 font-mono text-xs font-medium"
+                className="min-h-11 self-start rounded-full border border-line bg-surface px-4 text-[13px] font-medium"
               >
                 {t.page.addPicture}
               </button>
@@ -462,14 +462,14 @@ function TaskForm({
             <button
               type="button"
               onClick={remove}
-              className="min-h-12 rounded-md border-[1.5px] border-line px-5 font-medium text-muted"
+              className="min-h-12 rounded-2xl border border-line px-5 font-medium text-muted"
             >
               {t.add.delete}
             </button>
           )}
           <button
             type="submit"
-            className="min-h-12 flex-1 rounded-md bg-strong px-5 font-semibold text-bg"
+            className="min-h-12 flex-1 rounded-2xl bg-strong px-5 font-semibold text-bg"
           >
             {editing ? t.add.save : t.add.saveAdd}
           </button>
@@ -483,7 +483,7 @@ function EditThumb({ picture, onRemove }: { picture: Picture; onRemove: () => vo
   const t = useStrings();
   const url = usePictureUrl(picture.blob);
   return (
-    <div className="relative aspect-square overflow-hidden rounded-md border-[1.5px] border-line">
+    <div className="relative aspect-square overflow-hidden rounded-[14px] border border-line">
       {url ? (
         <img src={url} alt="" className="size-full object-cover" />
       ) : (
@@ -495,7 +495,7 @@ function EditThumb({ picture, onRemove }: { picture: Picture; onRemove: () => vo
         type="button"
         onClick={onRemove}
         aria-label={t.page.removePicture}
-        className="absolute top-1 right-1 grid min-h-11 min-w-11 place-items-center rounded-md bg-fg text-bg"
+        className="absolute top-1 right-1 grid min-h-11 min-w-11 place-items-center rounded-full bg-fg text-bg"
       >
         ✕
       </button>

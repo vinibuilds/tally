@@ -59,17 +59,17 @@ export function BarChart({
                   y={TOP}
                   width={barW}
                   height={h}
-                  rx="3"
+                  rx="4"
                   fill="none"
                   stroke="var(--muted)"
                   strokeWidth="1.5"
                   strokeDasharray="3 3"
                 />
               ) : (
-                <rect x={x} y={TOP} width={barW} height={h} rx="3" fill="var(--line)" />
+                <rect x={x} y={TOP} width={barW} height={h} rx="4" fill="var(--line)" />
               )}
               {fill > 0 && (
-                <rect x={x} y={BASE - fill} width={barW} height={fill} rx="3" fill="var(--done)" />
+                <rect x={x} y={BASE - fill} width={barW} height={fill} rx="4" fill="var(--done)" />
               )}
               {b.isCurrent && (
                 <rect
@@ -132,8 +132,8 @@ export function Meter({ done, total, label }: { done: number; total: number; lab
       aria-label={label}
       className="block"
     >
-      <rect width="100" height="8" rx="3" fill="var(--line)" />
-      {frac > 0 && <rect width={100 * frac} height="8" rx="3" fill="var(--done)" />}
+      <rect width="100" height="8" rx="4" fill="var(--line)" />
+      {frac > 0 && <rect width={100 * frac} height="8" rx="4" fill="var(--done)" />}
     </svg>
   );
 }

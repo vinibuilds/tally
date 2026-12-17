@@ -98,10 +98,12 @@ export function TodayTab({
   const grid = yearGrid(ctx);
 
   return (
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-x-8">
-      <div className="lg:col-span-2">
-        <h2 className="font-display text-2xl font-semibold capitalize">{dayLabel(viewDay, loc)}</h2>
-        <fieldset className="m-0 mt-2 flex min-w-0 gap-2 border-0 p-0">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-x-7 lg:gap-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
+        <h2 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.03em] text-strong capitalize">
+          {dayLabel(viewDay, loc)}
+        </h2>
+        <fieldset className="m-0 flex min-w-0 gap-1 rounded-full border border-line bg-surface p-[3px]">
           <legend className="sr-only">{t.today.today}</legend>
           <Chip active={!isToday} onClick={() => setViewDay(addDays(today, -1))}>
             {t.today.yesterday}
@@ -114,11 +116,11 @@ export function TodayTab({
 
       <section
         aria-label={t.today.tallyTitle}
-        className="lg:col-span-2 flex items-center justify-between gap-4 rounded-md border-[1.5px] border-line bg-surface p-4"
+        className="card flex items-center justify-between gap-4 p-4 lg:col-span-2"
       >
         <div className="min-w-0">
-          <TallyMarks count={doneAll} animate />
-          <p className="mt-1 font-mono text-sm font-medium">
+          <TallyMarks count={doneAll} total={planned.length} animate />
+          <p className="mt-2 font-mono text-[13px] text-fg">
             {t.today.ring(doneAll, planned.length)}
           </p>
         </div>
@@ -133,13 +135,13 @@ export function TodayTab({
       {isToday && mine.length > 0 && (
         <p
           data-claude-line
-          className="flex items-center justify-between gap-3 rounded-md border-[1.5px] border-claude bg-surface px-4 py-1 text-sm lg:col-span-2"
+          className="claude-card flex items-center justify-between gap-3 px-4 py-1 text-sm lg:col-span-2"
         >
           <span>{t.claude.line(count("add"), count("tick"), count("change"))}</span>
           <button
             type="button"
             onClick={undoClaudeToday}
-            className="min-h-11 font-mono text-xs font-semibold underline"
+            className="min-h-11 text-xs font-medium text-claude underline"
           >
             {t.claude.undo}
           </button>
@@ -168,11 +170,11 @@ export function TodayTab({
         {note && (
           <figure
             data-day-note
-            className="m-0 flex items-start justify-between gap-3 rounded-md border-[1.5px] border-claude bg-surface p-4"
+            className="claude-card m-0 flex items-start justify-between gap-3 p-4"
           >
             <blockquote className="m-0 min-w-0">
-              <p className="break-words font-display text-base">{note.text}</p>
-              <figcaption className="mt-1 font-mono text-xs text-muted">
+              <p className="break-words text-sm text-strong">{note.text}</p>
+              <figcaption className="mt-1 font-mono text-[11px] font-medium text-claude">
                 {t.claude.noteBy(
                   new Date(note.at).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" }),
                 )}
@@ -182,20 +184,17 @@ export function TodayTab({
               type="button"
               onClick={() => clearNote(note.id)}
               aria-label={t.claude.noteClear}
-              className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-muted"
+              className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full text-muted"
             >
               ✕
             </button>
           </figure>
         )}
         {first ? (
-          <section
-            aria-labelledby="first-h"
-            className="rounded-md border-[1.5px] border-strong bg-surface p-4 shadow-hard"
-          >
+          <section aria-labelledby="first-h" className="hero-card relative px-[18px] pt-4 pb-2">
             <h3
               id="first-h"
-              className="inline-block rounded-[3px] bg-accent px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-on-accent uppercase"
+              className="inline-block rounded-full bg-accent px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-on-accent uppercase"
             >
               {t.today.doFirst}
             </h3>
@@ -207,20 +206,25 @@ export function TodayTab({
             >
               <CheckIcon on={false} />
               <span className="flex-1">
-                <span className="block font-display text-lg font-semibold">{first.task.title}</span>
+                <span className="block text-[22px] leading-tight font-semibold tracking-tight text-strong">
+                  {first.task.title}
+                </span>
                 <span className="block text-sm text-muted">{reasonLine(first, t)}</span>
               </span>
             </button>
             <button
               type="button"
               onClick={() => setWhy(true)}
-              className="mt-1 min-h-11 text-sm font-medium underline"
+              className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-strong underline underline-offset-[3px]"
             >
               {t.today.whyFirst}
             </button>
+            <kbd className="kbd absolute top-4 right-4 hidden text-muted lg:block">
+              {t.keys.first}
+            </kbd>
           </section>
         ) : (
-          <p className="rounded-md border-[1.5px] border-line bg-surface p-4 text-muted">
+          <p className="card p-4 text-muted">
             {planned.length > 0 && doneAll === planned.length
               ? t.today.nothingLeft
               : isToday
@@ -263,7 +267,7 @@ export function TodayTab({
         <section aria-labelledby="todo-h">
           <h3
             id="todo-h"
-            className="mb-2 font-mono text-xs font-semibold tracking-wide text-muted uppercase"
+            className="mb-2 font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase"
           >
             {t.today.todo} · {todo.length}
           </h3>
@@ -291,7 +295,7 @@ export function TodayTab({
         <section aria-labelledby="done-h">
           <h3
             id="done-h"
-            className="mb-2 font-mono text-xs font-semibold tracking-wide text-muted uppercase"
+            className="mb-2 font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase"
           >
             {isToday ? t.today.done : t.today.doneOn} · {doneRows.length}
           </h3>
@@ -338,7 +342,7 @@ function Row({
   const thumb = usePictureUrl(livePictures(pictures, task.id)[0]?.blob ?? null);
   const details = [...meta, steps.total > 0 ? `${steps.done}/${steps.total}` : null];
   return (
-    <li className="flex items-center rounded-md border-[1.5px] border-line bg-surface">
+    <li data-done={done || undefined} className="row-card flex items-center">
       <button
         type="button"
         onClick={onToggle}
@@ -355,7 +359,7 @@ function Row({
         className="min-h-14 min-w-0 flex-1 py-2 pr-4 text-left"
       >
         <span
-          className={`block font-medium ${done ? "text-muted line-through decoration-[1.5px]" : ""}`}
+          className={`block text-base font-medium ${done ? "text-muted line-through decoration-[1.5px]" : ""}`}
         >
           {task.title}
         </span>
@@ -364,7 +368,7 @@ function Row({
           {task.source === "claude" && (
             <span
               data-via-claude
-              className="ml-2 rounded-[3px] border border-claude px-1.5 py-px text-[10px] font-semibold text-claude"
+              className="ml-2 rounded-full border border-claude px-1.5 py-px text-[10px] font-medium text-claude"
             >
               {t.claude.via}
             </span>
@@ -375,7 +379,7 @@ function Row({
         <img
           src={thumb}
           alt=""
-          className="mr-2 size-10 shrink-0 rounded-md border-[1.5px] border-line object-cover"
+          className="mr-2 size-10 shrink-0 rounded-xl border border-line object-cover"
         />
       )}
     </li>

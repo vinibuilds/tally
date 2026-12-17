@@ -1,5 +1,5 @@
-// Draws every Tally icon from one design, the favicon: a bundle of five tally marks in Gruvbox ink
-// on the night background. The PNGs are rasterized from the same paths that write icon.svg, so the
+// Draws every Tally icon from one design, the favicon: a bundle of five tally marks in lit teal
+// on graphite. The PNGs are rasterized from the same paths that write icon.svg, so the
 // installed app icon is the favicon. No image dependency: each pixel's coverage comes from its
 // distance to the shape, which also anti-aliases the edges.
 import { writeFileSync } from "node:fs";
@@ -8,8 +8,8 @@ import { deflateSync } from "node:zlib";
 const VIEW = 512;
 const CORNER = 96;
 const STROKE = 32;
-const BG = [40, 40, 40];
-const INK = [251, 241, 199];
+const BG = [10, 11, 14];
+const INK = [55, 226, 208];
 // Four strokes and the slash, in icon.svg units. Their far ends reach 184 units (36% of the
 // width) from the centre, inside the 40% safe-zone circle a launcher may mask a maskable icon to,
 // so the full-bleed icons keep the favicon's scale and nothing gets cropped.

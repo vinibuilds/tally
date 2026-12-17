@@ -44,9 +44,12 @@ function Section({
   aside?: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="rounded-md border-[1.5px] border-line bg-surface p-4">
+    <section aria-labelledby={id} className="card p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 id={id} className="font-display text-lg font-semibold">
+        <h3
+          id={id}
+          className="font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase"
+        >
           {title}
         </h3>
         {aside}
@@ -93,15 +96,14 @@ export function ProgressTab({
     <div className="flex flex-col gap-4 pt-2 lg:grid lg:grid-cols-2 lg:items-start">
       <h2 className="sr-only">{t.progress.title}</h2>
 
-      <section
-        aria-labelledby="grid-h"
-        className="lg:col-span-2 rounded-md border-[1.5px] border-line bg-surface p-4"
-      >
+      <section aria-labelledby="grid-h" className="card p-4 lg:col-span-2">
         <h3 id="grid-h" className="sr-only">
           {t.progress.grid}
         </h3>
         <p id="year-total" className="m-0 flex items-baseline gap-3">
-          <span className="font-display text-6xl leading-none font-bold">{grid.total}</span>
+          <span className="text-[54px] leading-[0.9] font-semibold tracking-[-0.04em] text-strong tabular-nums">
+            {grid.total}
+          </span>
           <span className="font-mono text-sm text-muted">{t.progress.yearTotal(grid.total)}</span>
         </p>
         <p className="mt-2 mb-4 text-sm text-muted">
@@ -125,7 +127,7 @@ export function ProgressTab({
             {habits.map((h) => (
               <li key={h.task.id} aria-label={h.task.title}>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-medium">{h.task.title}</span>
+                  <span className="font-medium text-strong">{h.task.title}</span>
                   <span className="font-mono text-sm font-semibold">
                     {t.progress.streak(h.streak)}
                   </span>
@@ -170,7 +172,7 @@ export function ProgressTab({
                 type="button"
                 aria-pressed={range === r}
                 onClick={() => setRange(r)}
-                className={`min-h-11 rounded-md border-[1.5px] px-3 font-mono text-xs font-medium ${
+                className={`min-h-11 rounded-full border px-3.5 text-[13px] font-medium ${
                   range === r ? "border-strong bg-strong text-bg" : "border-line bg-surface text-fg"
                 }`}
               >
@@ -196,7 +198,7 @@ export function ProgressTab({
               type="button"
               aria-label={t.progress.prevMonth}
               onClick={() => setMonth(shiftMonth(month, -1))}
-              className="grid min-h-11 min-w-11 place-items-center rounded-md border-[1.5px] border-line"
+              className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line"
             >
               ‹
             </button>
@@ -204,7 +206,7 @@ export function ProgressTab({
               type="button"
               aria-label={t.progress.nextMonth}
               onClick={() => setMonth(shiftMonth(month, 1))}
-              className="grid min-h-11 min-w-11 place-items-center rounded-md border-[1.5px] border-line"
+              className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line"
             >
               ›
             </button>

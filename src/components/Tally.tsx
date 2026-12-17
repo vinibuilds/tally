@@ -1,38 +1,62 @@
 import { useEffect, useRef, useState } from "react";
 import { addDays } from "../lib/day";
 import type { YearGrid } from "../lib/stats";
-import { completesFive, tallyGroups } from "../lib/tally";
+import { completesFive } from "../lib/tally";
 
-const STEP = 6;
-const SIZE = 24;
+const STEP = 11;
+const WIDTH = 46;
+const HEIGHT = 34;
 
-/** One bundle: up to four strokes, and the slash across them once there are five. */
-function Bundle({ strokes, slash, draw }: { strokes: number; slash: boolean; draw: boolean }) {
+type Cell = { slash: boolean; lit: boolean; draw: boolean };
+
+/** One bundle: up to four strokes, and the slash across them once the fifth cell exists. */
+function Bundle({ cells }: { cells: Cell[] }) {
+  const paths = cells.map((c, i) => ({
+    ...c,
+    d: c.slash ? `M1 27L${WIDTH - 1} 7` : `M${3 + i * STEP} 3v28`,
+  }));
+  // Dim strokes go first so a lit one is never covered by a dim neighbour.
   return (
     <svg
-      width={SIZE + 4}
-      height={SIZE}
-      viewBox={`-2 0 ${SIZE + 4} ${SIZE}`}
+      width={WIDTH}
+      height={HEIGHT}
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
+      strokeWidth="3.4"
       strokeLinecap="round"
       aria-hidden="true"
     >
-      {Array.from({ length: strokes }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: strokes have no identity, only a position
-        <path key={i} d={`M${3 + i * STEP} 3v18`} />
-      ))}
-      {slash && <path d="M0 18L24 6" className={draw ? "slash-draw" : undefined} />}
+      {[false, true].flatMap((lit) =>
+        paths
+          .map((c, i) => ({ c, i }))
+          .filter(({ c }) => c.lit === lit)
+          .map(({ c, i }) => (
+            <path
+              key={i}
+              d={c.d}
+              className={`${lit ? "mark-lit" : "mark-dim"}${c.draw ? " slash-draw" : ""}`}
+            />
+          )),
+      )}
     </svg>
   );
 }
 
 /**
- * The day's count drawn as tally marks in groups of five. It is decoration: callers give the
- * count as text too. The fifth mark draws its slash once, and vibrates briefly where the device can.
+ * The day's count drawn as light: lit strokes for what is done, dim ones for what is left, in groups
+ * of five (four strokes and a slash). `total` is how many there will be; without it every mark is lit.
+ * It is decoration: callers give the count as text too. The fifth mark draws its slash once, and
+ * vibrates briefly where the device can.
  */
-export function TallyMarks({ count, animate = false }: { count: number; animate?: boolean }) {
+export function TallyMarks({
+  count,
+  total,
+  animate = false,
+}: {
+  count: number;
+  total?: number;
+  animate?: boolean;
+}) {
   const before = useRef(count);
   // Held in state so the class survives re-renders at the same count; the CSS animation then runs once.
   const [slashAt, setSlashAt] = useState<number | null>(null);
@@ -45,24 +69,19 @@ export function TallyMarks({ count, animate = false }: { count: number; animate?
   }, [count, animate]);
   const drawing = fifth || (animate && slashAt === count);
 
-  const { full, rest } = tallyGroups(count);
+  const cells = Math.max(total ?? count, count, 4 * Number(count === 0));
+  const bundles = Array.from({ length: Math.ceil(cells / 5) }, (_, g) =>
+    Array.from({ length: Math.min(5, cells - g * 5) }, (_, j): Cell => {
+      const i = g * 5 + j;
+      return { slash: j === 4, lit: i < count, draw: drawing && j === 4 && i === count - 1 };
+    }),
+  );
   return (
-    <span aria-hidden="true" className="flex min-h-6 flex-wrap items-center gap-x-1.5 gap-y-1">
-      {Array.from({ length: full }, (_, i) => (
-        <Bundle
-          // biome-ignore lint/suspicious/noArrayIndexKey: bundles have no identity, only a position
-          key={i}
-          strokes={4}
-          slash
-          draw={drawing && rest === 0 && i === full - 1}
-        />
+    <span aria-hidden="true" className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
+      {bundles.map((group, g) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: bundles have no identity, only a position
+        <Bundle key={g} cells={group} />
       ))}
-      {rest > 0 && <Bundle strokes={rest} slash={false} draw={false} />}
-      {count === 0 && (
-        <span className="text-line">
-          <Bundle strokes={4} slash={false} draw={false} />
-        </span>
-      )}
     </span>
   );
 }
@@ -93,14 +112,14 @@ export function WeekStrip({
           <li
             key={day}
             aria-label={d ? dayLabel(day, d.done) : undefined}
-            className="size-4 rounded-[3px]"
+            className="size-[15px] rounded-[5px]"
             style={{
               background: d ? SHADE[d.level] : "transparent",
               border: d
                 ? isToday
                   ? "1.5px solid var(--strong)"
                   : "1.5px solid transparent"
-                : "1.5px dashed var(--line)",
+                : "1.5px dashed var(--muted)",
             }}
           />
         );

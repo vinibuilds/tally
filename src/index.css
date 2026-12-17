@@ -1,59 +1,69 @@
 @import "tailwindcss";
 
 @font-face {
-  font-family: "Fraunces";
-  src: url("./fonts/fraunces-latin-wght-normal.woff2") format("woff2");
+  font-family: "Geist";
+  src: url("./fonts/geist-latin-wght-normal.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: "JetBrains Mono";
-  src: url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
-  font-weight: 100 800;
+  font-family: "Geist Mono";
+  src: url("./fonts/geist-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
   font-display: swap;
 }
 
-/* Gruvbox light by day, Gruvbox dark at night. Yellow means "do this", green means done and the
-   year grid, orange means Claude; nothing else gets a colour. */
+/* Volt: graphite and glass by night, cool paper by day. Lime means "do this", teal means done and
+   the year grid, orange means Claude; nothing else gets a colour. Everything tests/theme.test.ts
+   reads is an opaque hex; the hairline, the glow strength (--k) and the glass tints sit beside them. */
 :root {
-  --bg: #fbf1c7;
-  --surface: #f9f5d7;
-  --fg: #3c3836;
-  --strong: #282828;
-  --muted: #6f6358;
-  --line: #bdae93;
-  --accent: #d79921;
-  --on-accent: #282828;
-  --done: #79740e;
-  --on-done: #fffdf2;
-  --claude: #af3a03;
-  --shadow: #3c3836;
-  --g0: #ebdbb2;
-  --g1: #cdc77e;
-  --g2: #a9a43a;
-  --g3: #8a8915;
-  --g4: #5f5c08;
+  --bg: #f2f4f7;
+  --surface: #fcfdfd;
+  --fg: #1e232b;
+  --strong: #0a0b0e;
+  --muted: #596170;
+  --line: rgb(12 16 24 / 12%);
+  --accent: #c2f72c;
+  --on-accent: #0a0b0e;
+  --done: #087f76;
+  --on-done: #ffffff;
+  --claude: #b8430f;
+  --g0: #dddfe3;
+  --g1: #a9dcd5;
+  --g2: #6cc7bd;
+  --g3: #2fa89c;
+  --g4: #087f76;
+  /* Opaque stand-ins for every blurred layer, used where backdrop-filter is missing or reduced. */
+  --glass-solid: #f9fafc;
+  --glass: rgb(249 250 252 / 88%);
+  --scrim: rgb(4 5 8 / 35%);
+  --hi: transparent;
+  --k: 0%;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #282828;
-    --surface: #32302f;
-    --fg: #ebdbb2;
-    --strong: #fbf1c7;
-    --muted: #a89984;
-    --line: #504945;
-    --accent: #fabd2f;
-    --on-accent: #282828;
-    --done: #b8bb26;
-    --on-done: #282828;
-    --claude: #fe8019;
-    --shadow: #1d2021;
-    --g0: #3c3836;
-    --g1: #5b5a16;
-    --g2: #79740e;
-    --g3: #98971a;
-    --g4: #b8bb26;
+    --bg: #0a0b0e;
+    --surface: #16171a;
+    --fg: #d8dde6;
+    --strong: #ffffff;
+    --muted: #8e96a6;
+    --line: rgb(255 255 255 / 10%);
+    --accent: #c6ff3a;
+    --on-accent: #0a0b0e;
+    --done: #37e2d0;
+    --on-done: #04211e;
+    --claude: #ff8f5e;
+    --g0: #202124;
+    --g1: #12443f;
+    --g2: #1a7a70;
+    --g3: #25b3a4;
+    --g4: #37e2d0;
+    --glass-solid: #101216;
+    --glass: rgb(21 23 28 / 84%);
+    --scrim: rgb(4 5 8 / 55%);
+    --hi: rgb(255 255 255 / 7%);
+    --k: 55%;
   }
 }
 
@@ -69,16 +79,21 @@
   --color-done: var(--done);
   --color-on-done: var(--on-done);
   --color-claude: var(--claude);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --shadow-hard: 3px 3px 0 var(--shadow);
-  --radius-md: 6px;
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-md: 12px;
 }
 
 @layer base {
   body {
-    background: var(--bg);
+    background: radial-gradient(
+        90% 44% at 50% -6%,
+        color-mix(in srgb, var(--accent) 15%, transparent),
+        transparent 70%
+      )
+      no-repeat var(--bg);
+    background-attachment: fixed;
     color: var(--fg);
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
@@ -86,6 +101,109 @@
   :focus-visible {
     outline: 2px solid var(--strong);
     outline-offset: 2px;
+  }
+}
+
+/* Shapes. Corners: cards 20, the first-task card 24, rows 18, inputs 12 (--radius-md), sheets 30
+   on top, chips and the tab bar are pills. One hairline weight, no hard shadow. */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 var(--hi);
+}
+.row-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 var(--hi);
+}
+.row-card[data-done] {
+  background: none;
+  box-shadow: none;
+}
+.hero-card {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 58%),
+    var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line));
+  border-radius: 24px;
+  box-shadow:
+    0 20px 50px -24px color-mix(in srgb, var(--accent) var(--k), transparent),
+    inset 0 1px 0 var(--hi);
+}
+.claude-card {
+  background: color-mix(in srgb, var(--claude) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--claude) 40%, var(--line));
+  border-radius: 18px;
+}
+.glow-dot {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--done) var(--k), transparent);
+}
+.glow-check {
+  box-shadow: 0 0 14px color-mix(in srgb, var(--done) var(--k), transparent);
+}
+/* The tally marks: dim strokes for what is left, lit strokes for what is done. */
+.mark-dim {
+  stroke: color-mix(in srgb, var(--muted) 34%, transparent);
+}
+.mark-lit {
+  stroke: var(--done);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--done) var(--k), transparent));
+}
+
+/* Blur lives on exactly these layers: the phone tab bar (22 px), sheets and the Settings dialog
+   (28 px) and the dim layer behind them (3 px). Each has a solid fallback. */
+.glass-bar {
+  background: var(--glass-solid);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 16px 40px -14px rgb(0 0 0 / 45%),
+    inset 0 1px 0 var(--hi);
+}
+.glass-sheet {
+  background: var(--glass-solid);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+}
+.scrim {
+  background: var(--scrim);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .glass-bar {
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(22px) saturate(1.5);
+      backdrop-filter: blur(22px) saturate(1.5);
+    }
+    .glass-sheet {
+      background: color-mix(in srgb, var(--glass), var(--bg) 50%);
+      -webkit-backdrop-filter: blur(28px);
+      backdrop-filter: blur(28px);
+    }
+    .scrim {
+      -webkit-backdrop-filter: blur(3px);
+      backdrop-filter: blur(3px);
+    }
+  }
+}
+@media (min-width: 1024px) {
+  /* The desktop rail is flat: nothing scrolls under it. */
+  .glass-bar {
+    background: color-mix(in srgb, var(--bg) 55%, var(--glass-solid));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    border-width: 0 1px 0 0;
+  }
+  .glass-sheet {
+    border-bottom-width: 1px;
+  }
+  /* The task page is a side panel over a page the reader still uses, so its dim layer stays clear. */
+  .scrim.scrim-flat {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(4 5 8 / 30%);
   }
 }
 
@@ -195,7 +313,7 @@
   display: inline;
 }
 .notes blockquote {
-  border-left: 3px solid var(--line);
+  border-left: 2px solid var(--done);
   padding-left: 0.75rem;
 }
 .notes a {
@@ -206,13 +324,13 @@
   font-family: var(--font-mono);
   font-size: 0.85em;
   background: var(--g0);
-  border-radius: 3px;
-  padding: 0.1em 0.3em;
+  border-radius: 6px;
+  padding: 0.1em 0.4em;
 }
 .notes pre {
   overflow-x: auto;
   background: var(--g0);
-  border-radius: 6px;
+  border-radius: 12px;
   padding: 0.6rem 0.75rem;
 }
 .notes pre code {
@@ -228,4 +346,31 @@
 .notes td {
   border: 1px solid var(--line);
   padding: 0.25rem 0.5rem;
+}
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+.status-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--done);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--done) var(--k), transparent);
+}
+.status-dot[data-sync="failed"]::before,
+.status-dot[data-sync="pending"]::before {
+  background: var(--muted);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .transition-colors {
+    transition: none;
+  }
 }

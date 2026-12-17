@@ -10,7 +10,7 @@ export function Chip({
       type="button"
       aria-pressed={active}
       {...rest}
-      className={`min-h-11 shrink-0 rounded-md border-[1.5px] px-4 font-mono text-xs font-medium transition-colors ${
+      className={`min-h-11 shrink-0 rounded-full border px-4 text-[13px] font-medium transition-colors disabled:opacity-50 ${
         active ? "border-strong bg-strong text-bg" : "border-line bg-surface text-fg"
       }`}
     >
@@ -19,13 +19,13 @@ export function Chip({
   );
 }
 
-/** A 26 px rounded square inside a 44 px target. Ticked, it fills with the done colour and draws its check once. */
+/** A 26 px rounded square inside a 44 px target. Ticked, it fills with the done colour (lit in the dark theme) and draws its check once. */
 export function CheckIcon({ on }: { on: boolean }) {
   return (
     <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center">
       <span
-        className={`grid size-[26px] place-items-center rounded-md border-2 ${
-          on ? "border-done bg-done text-on-done" : "border-muted"
+        className={`grid size-[26px] place-items-center rounded-[9px] border-[1.75px] transition-colors ${
+          on ? "glow-check border-done bg-done text-on-done" : "border-muted"
         }`}
       >
         {on && (

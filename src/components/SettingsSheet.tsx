@@ -10,7 +10,8 @@ import type { SyncState } from "../lib/useSync";
 import { useStrings } from "../strings-context";
 import { Chip } from "./ui";
 
-const field = "min-h-11 rounded-md border-[1.5px] border-line bg-surface px-3";
+const label = "font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase";
+const field = "min-h-11 rounded-xl border border-line bg-g0 px-3 text-strong";
 
 export function SettingsSheet({
   open,
@@ -84,141 +85,167 @@ export function SettingsSheet({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col gap-5 overflow-y-auto rounded-t-md bg-bg p-5 pb-8">
+        <Dialog.Overlay className="scrim fixed inset-0 z-40" />
+        <Dialog.Content className="sheet glass-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-t-[30px] p-5 pb-8 before:mx-auto before:-mt-1 before:h-1 before:w-10 before:shrink-0 before:rounded-full before:bg-line before:content-[''] lg:top-1/2 lg:bottom-auto lg:left-1/2 lg:mx-0 lg:max-w-none lg:w-[700px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:border-b lg:p-7 lg:shadow-[0_40px_90px_-30px_rgb(0_0_0/60%)] lg:before:hidden">
           <div className="flex items-center justify-between">
-            <Dialog.Title className="text-lg font-semibold">{t.settings.title}</Dialog.Title>
+            <Dialog.Title className="text-[22px] font-semibold tracking-tight text-strong">
+              {t.settings.title}
+            </Dialog.Title>
             <Dialog.Close
-              className="min-h-11 min-w-11 rounded-md text-muted"
+              className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-surface text-muted"
               aria-label={t.add.close}
             >
               ✕
             </Dialog.Close>
           </div>
           <Dialog.Description className="sr-only">{t.settings.title}</Dialog.Description>
-          <div>
-            {time(
-              settings.dayStart,
-              (v) => save({ dayStart: v }),
-              "set-daystart",
-              t.settings.dayStart,
-            )}
-            <p className="mt-1 text-xs text-muted">{t.settings.dayStartHelp}</p>
-          </div>
-          <fieldset className="flex gap-3">
-            <legend className="mb-2 text-sm font-medium">{t.settings.peak}</legend>
-            {time(
-              settings.peakStart,
-              (v) => save({ peakStart: v }),
-              "set-peak-from",
-              t.settings.peakFrom,
-            )}
-            {time(settings.peakEnd, (v) => save({ peakEnd: v }), "set-peak-to", t.settings.peakTo)}
-          </fieldset>
-          <fieldset className="flex gap-2">
-            <legend className="mb-2 text-sm font-medium">{t.settings.language}</legend>
-            {(
-              [
-                ["en", "English"],
-                ["pt-BR", "Português (Brasil)"],
-              ] as [Language, string][]
-            ).map(([v, name]) => (
-              <Chip key={v} active={settings.language === v} onClick={() => save({ language: v })}>
-                {name}
-              </Chip>
-            ))}
-          </fieldset>
-          <section className="flex flex-col gap-2" aria-labelledby="account-h">
-            <h3 id="account-h" className="text-sm font-medium">
-              {t.settings.account}
-            </h3>
-            {!sync.available && <p className="text-sm text-muted">{t.settings.notConfigured}</p>}
-            {sync.available && sync.email === null && (
-              <>
-                <p className="text-sm text-muted">{t.settings.accountHelp}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Chip onClick={() => sync.signIn("google")}>{t.settings.signInGoogle}</Chip>
-                  <Chip onClick={() => sync.signIn("github")}>{t.settings.signInGithub}</Chip>
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+            <div className="grid content-start gap-3">
+              <div className="card flex flex-col gap-3 p-4">
+                <div>
+                  {time(
+                    settings.dayStart,
+                    (v) => save({ dayStart: v }),
+                    "set-daystart",
+                    t.settings.dayStart,
+                  )}
+                  <p className="mt-1 text-xs text-muted">{t.settings.dayStartHelp}</p>
                 </div>
-              </>
-            )}
-            {sync.email !== null && (
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-sm">{t.settings.signedInAs(sync.email)}</p>
-                <Chip onClick={sync.signOut}>{t.settings.signOut}</Chip>
+                <fieldset className="m-0 flex gap-3 border-0 p-0">
+                  <legend className={`mb-2 ${label}`}>{t.settings.peak}</legend>
+                  {time(
+                    settings.peakStart,
+                    (v) => save({ peakStart: v }),
+                    "set-peak-from",
+                    t.settings.peakFrom,
+                  )}
+                  {time(
+                    settings.peakEnd,
+                    (v) => save({ peakEnd: v }),
+                    "set-peak-to",
+                    t.settings.peakTo,
+                  )}
+                </fieldset>
               </div>
-            )}
-          </section>
-          <section className="flex flex-col gap-2" aria-labelledby="claude-h" data-claude-section>
-            <h3 id="claude-h" className="text-sm font-medium">
-              {t.claude.title}
-            </h3>
-            {sync.email === null ? (
-              <p className="text-sm text-muted">{t.claude.signedOut}</p>
-            ) : (
-              <>
-                <label htmlFor="claude-address" className="text-sm text-muted">
-                  {t.claude.address}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="claude-address"
-                    readOnly
-                    value={address}
-                    className={`${field} min-w-0 flex-1 font-mono text-xs`}
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
-                  <Chip onClick={copy}>{copied ? t.claude.copied : t.claude.copy}</Chip>
-                </div>
-                <p className="text-sm text-muted">{t.claude.howCode}</p>
-                <code className="block rounded-md border-[1.5px] border-line bg-surface p-2 font-mono text-xs break-all whitespace-pre-wrap">
-                  claude mcp add --transport http tally {address}
-                </code>
-                <p className="text-sm text-muted">{t.claude.howWeb}</p>
-                <p className="font-mono text-xs text-muted" data-claude-last-used>
-                  {lastClaudeUse === null
-                    ? t.claude.neverUsed
-                    : t.claude.lastUsed(
-                        new Date(lastClaudeUse).toLocaleString(localeOf(settings.language), {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        }),
-                      )}
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Chip onClick={revoke} disabled={disconnect === "busy"}>
-                    {disconnect === "busy" ? t.claude.disconnecting : t.claude.disconnect}
+              <fieldset className="card m-0 flex flex-wrap gap-2 p-4">
+                <legend className="sr-only">{t.settings.language}</legend>
+                <span className={`${label} w-full`}>{t.settings.language}</span>
+                {(
+                  [
+                    ["en", "English"],
+                    ["pt-BR", "Português (Brasil)"],
+                  ] as [Language, string][]
+                ).map(([v, name]) => (
+                  <Chip
+                    key={v}
+                    active={settings.language === v}
+                    onClick={() => save({ language: v })}
+                  >
+                    {name}
                   </Chip>
-                  {disconnect === "done" && (
-                    <p role="status" className="text-sm">
-                      {t.claude.disconnected}
+                ))}
+              </fieldset>
+            </div>
+            <div className="grid content-start gap-3">
+              <section className="card flex flex-col gap-2.5 p-4" aria-labelledby="account-h">
+                <h3 id="account-h" className={label}>
+                  {t.settings.account}
+                </h3>
+                {!sync.available && (
+                  <p className="text-sm text-muted">{t.settings.notConfigured}</p>
+                )}
+                {sync.available && sync.email === null && (
+                  <>
+                    <p className="text-sm text-muted">{t.settings.accountHelp}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Chip onClick={() => sync.signIn("google")}>{t.settings.signInGoogle}</Chip>
+                      <Chip onClick={() => sync.signIn("github")}>{t.settings.signInGithub}</Chip>
+                    </div>
+                  </>
+                )}
+                {sync.email !== null && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-sm">{t.settings.signedInAs(sync.email)}</p>
+                    <Chip onClick={sync.signOut}>{t.settings.signOut}</Chip>
+                  </div>
+                )}
+              </section>
+              <section
+                className="card flex flex-col gap-2.5 p-4"
+                aria-labelledby="claude-h"
+                data-claude-section
+              >
+                <h3 id="claude-h" className={label}>
+                  {t.claude.title}
+                </h3>
+                {sync.email === null ? (
+                  <p className="text-sm text-muted">{t.claude.signedOut}</p>
+                ) : (
+                  <>
+                    <label htmlFor="claude-address" className="text-sm text-muted">
+                      {t.claude.address}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="claude-address"
+                        readOnly
+                        value={address}
+                        className={`${field} min-w-0 flex-1 font-mono text-xs`}
+                        onFocus={(e) => e.currentTarget.select()}
+                      />
+                      <Chip onClick={copy}>{copied ? t.claude.copied : t.claude.copy}</Chip>
+                    </div>
+                    <p className="text-sm text-muted">{t.claude.howCode}</p>
+                    <code className="block rounded-xl border border-line bg-g0 p-2 font-mono text-xs break-all whitespace-pre-wrap">
+                      claude mcp add --transport http tally {address}
+                    </code>
+                    <p className="text-sm text-muted">{t.claude.howWeb}</p>
+                    <p className="font-mono text-xs text-muted" data-claude-last-used>
+                      {lastClaudeUse === null
+                        ? t.claude.neverUsed
+                        : t.claude.lastUsed(
+                            new Date(lastClaudeUse).toLocaleString(localeOf(settings.language), {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            }),
+                          )}
                     </p>
-                  )}
-                  {disconnect === "none" && (
-                    <p role="status" className="text-sm">
-                      {t.claude.nothingToDisconnect}
-                    </p>
-                  )}
-                  {disconnect === "failed" && (
-                    <p role="alert" className="text-sm">
-                      {t.claude.disconnectFailed}{" "}
-                      <button
-                        type="button"
-                        className="min-h-11 font-medium underline"
-                        onClick={revoke}
-                      >
-                        {t.claude.retry}
-                      </button>
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
-          </section>
-          <section className="flex flex-col gap-2">
-            <Chip onClick={download}>{t.settings.export}</Chip>
-            <p className="text-xs text-muted">{t.settings.exportHelp}</p>
-          </section>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Chip onClick={revoke} disabled={disconnect === "busy"}>
+                        {disconnect === "busy" ? t.claude.disconnecting : t.claude.disconnect}
+                      </Chip>
+                      {disconnect === "done" && (
+                        <p role="status" className="text-sm">
+                          {t.claude.disconnected}
+                        </p>
+                      )}
+                      {disconnect === "none" && (
+                        <p role="status" className="text-sm">
+                          {t.claude.nothingToDisconnect}
+                        </p>
+                      )}
+                      {disconnect === "failed" && (
+                        <p role="alert" className="text-sm">
+                          {t.claude.disconnectFailed}{" "}
+                          <button
+                            type="button"
+                            className="min-h-11 font-medium underline"
+                            onClick={revoke}
+                          >
+                            {t.claude.retry}
+                          </button>
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+              <section className="card flex flex-col items-start gap-2.5 p-4">
+                <Chip onClick={download}>{t.settings.export}</Chip>
+                <p className="text-xs text-muted">{t.settings.exportHelp}</p>
+              </section>
+            </div>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
