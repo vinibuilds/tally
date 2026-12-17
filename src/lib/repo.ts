@@ -153,7 +153,7 @@ export async function saveSettings(
 
 /**
  * Stores the zone read from this device, only where none is set. It is queued at time 0, like a starting
- * value, so a zone the account already holds (or one set by hand elsewhere) always wins over it.
+ * value: a zone set by hand, here or on another device, always wins over it. Two automatic fills settle by value.
  */
 export async function fillTimeZone(zone: string, db: FocusDb = defaultDb) {
   await db.transaction("rw", db.settings, db.outbox, async () => {

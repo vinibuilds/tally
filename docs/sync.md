@@ -68,7 +68,7 @@ are refused, existing ones still change), 1 MB per request (`/api/sync` and `/ap
 **Time zone.** Each person's IANA zone is the `timeZone` field of their synced settings, read from the device
 (`Intl`) the first time and editable in Settings. The MCP server computes "today" and the 4:00 day start in it
 (`wallClockIn`, `src/lib/day.ts`). A device fills the zone only where none is set, queued at time 0 so a zone the account
-already holds wins; a missing or unknown zone reads as UTC. The server no longer sets `TZ`, and
+hand-set on the account wins (two automatic fills settle by value, like any time tie); a missing or unknown zone reads as UTC. The server no longer sets `TZ`, and
 `FOCUS_TIMEZONE` is gone. The app itself keeps using the device's own clock.
 
 **Deleting an account.** Settings, next to Export my data, sets `deletionRequestedAt` in the synced settings and

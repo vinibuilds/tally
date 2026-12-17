@@ -64,7 +64,7 @@ describe("moving between accounts", () => {
 });
 
 describe("the time zone read from a device", () => {
-  it("never replaces the zone the account already holds", async () => {
+  it("never replaces a zone the account holds from a hand-set edit", async () => {
     const user = await server.signUp("zone-keeper@example.org");
     const first = createDb(`client-${++n}`);
     await ensureSeed(first);

@@ -36,7 +36,7 @@ function firstUpload(kind: Kind, record: AnyRecord): Change[] {
   const fields = flatten(record);
   if (kind === "settings") {
     // A deletion request belongs to the account it was made on: another account must never inherit it.
-    // The zone read from this device is a starting value (time 0), so a zone the account already holds wins.
+    // The zone read from this device is a starting value (time 0), so a hand-set zone on the account wins; two automatic fills settle by value.
     const { timeZone, deletionRequestedAt: _asked, ...rest } = fields;
     const changes = firstUploadOf(kind, record, rest);
     return timeZone === undefined
